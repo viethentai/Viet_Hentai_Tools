@@ -3909,9 +3909,25 @@ function FC.setLocked(locked)
     end
 end
 
+local ESC_CORE_ACTION = "VHT_FreecamEscape"
+local function setFreecamEscapeSink(state)
+    local ContextActionService = game:GetService("ContextActionService")
+    if state then
+        ContextActionService:BindCoreAction(ESC_CORE_ACTION, function(_, inputState)
+            if inputState == Enum.UserInputState.Begin and FC.enabled then
+                task.defer(FC.escapeExit)
+            end
+            return Enum.ContextActionResult.Sink
+        end, false, Enum.KeyCode.Escape)
+    else
+        ContextActionService:UnbindCoreAction(ESC_CORE_ACTION)
+    end
+end
+
 local function stopFreecam(teleportToCamera)
     if not FC.enabled then return end
     FC.enabled = false
+    setFreecamEscapeSink(false)
     if FC.connection then
         FC.connection:Disconnect()
         FC.connection = nil
@@ -3976,6 +3992,7 @@ local function startFreecam()
     end
 
     FC.enabled = true
+    setFreecamEscapeSink(true)
     FC.camera = camera
     FC.oldType = camera.CameraType
     FC.oldSubject = camera.CameraSubject
@@ -4016,6 +4033,37 @@ local function startFreecam()
         FC.position += move * speed * dt
         activeCamera.CFrame = CFrame.new(FC.position) * rotation
     end)
+end
+
+FC.requestStop = function() stopFreecam(false) end
+
+function FC.recoverControls()
+    pcall(function()
+        local playerScripts = player:FindFirstChild("PlayerScripts")
+        local playerModule = playerScripts and playerScripts:FindFirstChild("PlayerModule")
+        if playerModule then
+            require(playerModule):GetControls():Enable()
+        end
+    end)
+
+    local camera = workspace.CurrentCamera
+    local char = player.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if camera then
+        camera.CameraType = Enum.CameraType.Custom
+        if hum then
+            camera.CameraSubject = hum
+        end
+    end
+    UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+    UserInputService.MouseIconEnabled = true
+end
+
+function FC.escapeExit()
+    if FC.enabled then
+        stopFreecam(false)
+    end
+    FC.recoverControls()
 end
 
 local function toggleFreecam()
