@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 local HttpService = game:GetService("HttpService")
 local TeleportService = game:GetService("TeleportService")
 local MarketplaceService = game:GetService("MarketplaceService")
+local VirtualUser = game:GetService("VirtualUser")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -87,6 +88,44 @@ local gameName = "Unknown"
 local maxDisplay = DEFAULT_DISPLAY
 local sortAscending = true
 local cachedServers = {}
+
+local isDestroyed = false
+local globalConnections = {}
+
+local function trackConnection(conn)
+    if conn then
+        table.insert(globalConnections, conn)
+    end
+    return conn
+end
+
+local function disconnectAllConnections()
+    for index = #globalConnections, 1, -1 do
+        local conn = globalConnections[index]
+        globalConnections[index] = nil
+        if conn then
+            pcall(function()
+                conn:Disconnect()
+            end)
+        end
+    end
+end
+
+local function rejoinServer(statusCallback)
+    if statusCallback then
+        statusCallback("Đang kết nối lại server hiện tại...")
+    end
+    local ok, err = pcall(function()
+        if game.JobId and game.JobId ~= "" then
+            TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
+        else
+            TeleportService:Teleport(game.PlaceId, player)
+        end
+    end)
+    if not ok and statusCallback then
+        statusCallback("Rejoin thất bại: " .. tostring(err))
+    end
+end
 
 for _, name in ipairs({ "FlyV4_HTZ", "LowServerFinder", "HTZ_Hub", "VietHentaiTools" }) do
     local old = playerGui:FindFirstChild(name)
@@ -178,7 +217,7 @@ local function setupBubble(bubbleBtn, onClick)
         end
     end)
 
-    UserInputService.InputChanged:Connect(function(input)
+    trackConnection(UserInputService.InputChanged:Connect(function(input)
         if not dragging then
             return
         end
@@ -194,9 +233,9 @@ local function setupBubble(bubbleBtn, onClick)
         if moved then
             bubbleBtn.Position = UDim2.fromOffset(posStartX + delta.X, posStartY + delta.Y)
         end
-    end)
+    end))
 
-    UserInputService.InputEnded:Connect(function(input)
+    trackConnection(UserInputService.InputEnded:Connect(function(input)
         if not dragging then
             return
         end
@@ -207,7 +246,7 @@ local function setupBubble(bubbleBtn, onClick)
                 onClick()
             end
         end
-    end)
+    end))
 end
 
 local gui = Instance.new("ScreenGui")
@@ -262,28 +301,30 @@ TABS.groupBtn.GAME = makeButton(main, "TabGame", "GAME", UDim2.fromOffset(230, 4
 SET.tab = makeButton(main, "TabSetting", "SET", UDim2.fromOffset(448, 44), UDim2.fromOffset(58, 30), COLOR_TAB_OFF, 9)
 
 local flyTab = makeButton(main, "TabFly", "FLY", UDim2.fromOffset(14, 84), UDim2.fromOffset(100, 28), COLOR_TAB_OFF, 9)
-local speedTab = makeButton(main, "TabSpeed", "SPEED", UDim2.fromOffset(120, 84), UDim2.fromOffset(100, 28), COLOR_TAB_OFF, 9)
+local moveTab = makeButton(main, "TabMove", "MOVE", UDim2.fromOffset(120, 84), UDim2.fromOffset(100, 28), COLOR_TAB_OFF, 9)
 local teleportTab = makeButton(main, "TabTeleport", "TELEPORT", UDim2.fromOffset(226, 84), UDim2.fromOffset(100, 28), COLOR_TAB_OFF, 9)
-local aimTab = makeButton(main, "TabAim", "AIM", UDim2.fromOffset(14, 84), UDim2.fromOffset(100, 28), COLOR_TAB_OFF, 9)
-local espTab = makeButton(main, "TabESP", "ESP", UDim2.fromOffset(120, 84), UDim2.fromOffset(100, 28), COLOR_TAB_OFF, 9)
-ZM.tab = makeButton(main, "TabVisual", "VISUAL", UDim2.fromOffset(226, 84), UDim2.fromOffset(100, 28), COLOR_TAB_OFF, 9)
-local serverTab = makeButton(main, "TabServer", "SERVER", UDim2.fromOffset(332, 84), UDim2.fromOffset(100, 28), COLOR_TAB_OFF, 9)
-for _, tab in ipairs({ TABS.groupBtn.CHARACTER, TABS.groupBtn.GAME, SET.tab, flyTab, speedTab, teleportTab, aimTab, espTab, ZM.tab, serverTab }) do
+local playerTab = makeButton(main, "TabPlayer", "PLAYER", UDim2.fromOffset(332, 84), UDim2.fromOffset(100, 28), COLOR_TAB_OFF, 9)
+local aimTab = makeButton(main, "TabAim", "AIM", UDim2.fromOffset(14, 84), UDim2.fromOffset(90, 28), COLOR_TAB_OFF, 9)
+local espTab = makeButton(main, "TabESP", "ESP", UDim2.fromOffset(110, 84), UDim2.fromOffset(90, 28), COLOR_TAB_OFF, 9)
+ZM.tab = makeButton(main, "TabVisual", "VISUAL", UDim2.fromOffset(206, 84), UDim2.fromOffset(90, 28), COLOR_TAB_OFF, 9)
+local serverTab = makeButton(main, "TabServer", "SERVER", UDim2.fromOffset(302, 84), UDim2.fromOffset(90, 28), COLOR_TAB_OFF, 9)
+local systemTab = makeButton(main, "TabSystem", "SYSTEM", UDim2.fromOffset(398, 84), UDim2.fromOffset(90, 28), COLOR_TAB_OFF, 9)
+for _, tab in ipairs({ TABS.groupBtn.CHARACTER, TABS.groupBtn.GAME, SET.tab, flyTab, moveTab, teleportTab, playerTab, aimTab, espTab, ZM.tab, serverTab, systemTab }) do
     tab.TextColor3 = COLOR_TEXT
 end
 
 -- Nhóm tab: CHARACTER và GAME, mỗi nhóm có các tab con hiển thị ở hàng dưới
 TABS.groups = {
-    CHARACTER = { "FLY", "SPEED", "TELEPORT" },
-    GAME = { "AIM", "ESP", "VISUAL", "SERVER" },
+    CHARACTER = { "FLY", "MOVE", "TELEPORT", "PLAYER" },
+    GAME = { "AIM", "ESP", "VISUAL", "SERVER", "SYSTEM" },
 }
 TABS.groupOf = {
-    FLY = "CHARACTER", SPEED = "CHARACTER", TELEPORT = "CHARACTER",
-    AIM = "GAME", ESP = "GAME", VISUAL = "GAME", SERVER = "GAME",
+    FLY = "CHARACTER", MOVE = "CHARACTER", TELEPORT = "CHARACTER", PLAYER = "CHARACTER",
+    AIM = "GAME", ESP = "GAME", VISUAL = "GAME", SERVER = "GAME", SYSTEM = "GAME",
 }
 TABS.sub = {
-    FLY = flyTab, SPEED = speedTab, TELEPORT = teleportTab,
-    AIM = aimTab, ESP = espTab, VISUAL = ZM.tab, SERVER = serverTab,
+    FLY = flyTab, MOVE = moveTab, TELEPORT = teleportTab, PLAYER = playerTab,
+    AIM = aimTab, ESP = espTab, VISUAL = ZM.tab, SERVER = serverTab, SYSTEM = systemTab,
 }
 TABS.current = nil
 
@@ -340,11 +381,14 @@ serverPage.Visible = false
 serverPage.Parent = main
 
 local serverStatus = makeLabel(serverPage, "Status", "Chưa tải",
-    UDim2.fromOffset(12, 6), UDim2.fromOffset(360, 26), 13)
+    UDim2.fromOffset(12, 6), UDim2.fromOffset(252, 26), 12)
 serverStatus.Font = Enum.Font.Gotham
 
+local rejoinQuickBtn = makeButton(serverPage, "RejoinQuick", "REJOIN",
+    UDim2.fromOffset(272, 6), UDim2.fromOffset(96, 26), COLOR_FLY_OFF, 12)
+
 local refreshBtn = makeButton(serverPage, "Refresh", "LÀM MỚI",
-    UDim2.fromOffset(380, 6), UDim2.fromOffset(128, 26), COLOR_PLUS, 12)
+    UDim2.fromOffset(376, 6), UDim2.fromOffset(132, 26), COLOR_PLUS, 12)
 
 local maxBox = Instance.new("TextBox")
 maxBox.Name = "MaxBox"
@@ -491,15 +535,15 @@ do
             return
         end
 
-        viewportConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+        viewportConnection = trackConnection(camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
             if windowOpen and not windowBusy then
                 main.Position = centeredWindowPosition()
             end
-        end)
+        end))
     end
 
     bindViewport()
-    workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindViewport)
+    trackConnection(workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindViewport))
 end
 
 local ESP = {
@@ -812,7 +856,7 @@ function ESP.Destroy()
     end
 end
 
-Players.PlayerRemoving:Connect(removeESP)
+trackConnection(Players.PlayerRemoving:Connect(removeESP))
 
 local espPage = Instance.new("Frame")
 espPage.Name = "ESPPage"
@@ -1615,19 +1659,19 @@ do
         setAimStatus("Nhấn một phím để bật/tắt Aim Assist. ESC để hủy.")
     end)
 
-    UserInputService.InputBegan:Connect(function(input)
+    trackConnection(UserInputService.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton2 then
             if not UserInputService:GetFocusedTextBox() then
                 Aim.Holding = true
             end
         end
-    end)
+    end))
 
-    UserInputService.InputEnded:Connect(function(input)
+    trackConnection(UserInputService.InputEnded:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton2 then
             Aim.Holding = false
         end
-    end)
+    end))
 
     function Aim.applyConfig(data)
         if type(data) ~= "table" then
@@ -1980,21 +2024,65 @@ end)
 loadPoints()
 renderSavedPoints()
 
-local speedPage = Instance.new("Frame")
-speedPage.Name = "SpeedPage"
-speedPage.Position = UDim2.fromOffset(0, 120)
-speedPage.Size = UDim2.fromOffset(520, 386)
-speedPage.BackgroundTransparency = 1
-speedPage.Visible = false
-speedPage.Parent = main
+local destroyScript
 
-makeLabel(speedPage, "SpeedTitle", "TỐC ĐỘ DI CHUYỂN", UDim2.fromOffset(12, 12),
-    UDim2.fromOffset(496, 24), 15)
+local movePage = Instance.new("Frame")
+movePage.Name = "MovePage"
+movePage.Position = UDim2.fromOffset(0, 120)
+movePage.Size = UDim2.fromOffset(520, 386)
+movePage.BackgroundTransparency = 1
+movePage.Visible = false
+movePage.Parent = main
+
+local moveScroll = Instance.new("ScrollingFrame")
+moveScroll.Name = "MoveScroll"
+moveScroll.Position = UDim2.fromOffset(8, 6)
+moveScroll.Size = UDim2.fromOffset(504, 372)
+moveScroll.BackgroundColor3 = COLOR_LIST
+moveScroll.BorderSizePixel = 0
+moveScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+moveScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+moveScroll.ScrollBarThickness = 4
+moveScroll.ScrollBarImageColor3 = COLOR_HINT
+moveScroll.ScrollingDirection = Enum.ScrollingDirection.Y
+moveScroll.Parent = movePage
+makeCorner(moveScroll, UDim.new(0, 8))
+
+do
+    local moveLayout = Instance.new("UIListLayout")
+    moveLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    moveLayout.Padding = UDim.new(0, 6)
+    moveLayout.Parent = moveScroll
+
+    local movePadding = Instance.new("UIPadding")
+    movePadding.PaddingTop = UDim.new(0, 8)
+    movePadding.PaddingLeft = UDim.new(0, 8)
+    movePadding.PaddingRight = UDim.new(0, 8)
+    movePadding.PaddingBottom = UDim.new(0, 8)
+    movePadding.Parent = moveScroll
+end
+
+local function makeMoveSection(name, height, order)
+    local frame = Instance.new("Frame")
+    frame.Name = name
+    frame.Size = UDim2.new(1, 0, 0, height)
+    frame.BackgroundColor3 = COLOR_ROW
+    frame.BorderSizePixel = 0
+    frame.LayoutOrder = order
+    frame.Parent = moveScroll
+    makeCorner(frame, UDim.new(0, 7))
+    return frame
+end
+
+local speedSection = makeMoveSection("SpeedSection", 156, 1)
+
+makeLabel(speedSection, "SpeedTitle", "TỐC ĐỘ DI CHUYỂN (WALKSPEED)",
+    UDim2.fromOffset(10, 6), UDim2.fromOffset(468, 20), 12).TextColor3 = COLOR_HINT
 
 local walkSpeedBox = Instance.new("TextBox")
 walkSpeedBox.Name = "WalkSpeedBox"
-walkSpeedBox.Position = UDim2.fromOffset(12, 42)
-walkSpeedBox.Size = UDim2.fromOffset(330, 38)
+walkSpeedBox.Position = UDim2.fromOffset(10, 30)
+walkSpeedBox.Size = UDim2.fromOffset(308, 34)
 walkSpeedBox.BackgroundColor3 = Color3.fromRGB(245, 245, 245)
 walkSpeedBox.BorderSizePixel = 0
 walkSpeedBox.Font = Enum.Font.GothamBold
@@ -2002,24 +2090,20 @@ walkSpeedBox.Text = "32"
 walkSpeedBox.PlaceholderText = "Nhập WalkSpeed (0.1 - 500)"
 walkSpeedBox.ClearTextOnFocus = false
 walkSpeedBox.TextColor3 = Color3.fromRGB(25, 30, 35)
-walkSpeedBox.TextSize = 15
-walkSpeedBox.Parent = speedPage
+walkSpeedBox.TextSize = 14
+walkSpeedBox.Parent = speedSection
 makeCorner(walkSpeedBox, UDim.new(0, 7))
 
-local applySpeedBtn = makeButton(speedPage, "ApplyWalkSpeed", "ÁP DỤNG",
-    UDim2.fromOffset(352, 42), UDim2.fromOffset(156, 38), COLOR_PLUS, 13)
+local applySpeedBtn = makeButton(speedSection, "ApplyWalkSpeed", "ÁP DỤNG",
+    UDim2.fromOffset(326, 30), UDim2.fromOffset(152, 34), COLOR_PLUS, 12)
 
-local speedModeLabel = makeLabel(speedPage, "SpeedModeLabel", "PHƯƠNG PHÁP ÁP DỤNG (CHỌN 1)",
-    UDim2.fromOffset(12, 90), UDim2.fromOffset(496, 22), 12)
-speedModeLabel.TextColor3 = COLOR_HINT
+local directSpeedBtn = makeButton(speedSection, "SpeedModeDirect", "CÁCH 1: ĐẶT WALKSpeed",
+    UDim2.fromOffset(10, 72), UDim2.fromOffset(230, 36), COLOR_NOCLIP_OFF, 11)
+local loopSpeedBtn = makeButton(speedSection, "SpeedModeLoop", "CÁCH 2: GIỮ WALKSpeed",
+    UDim2.fromOffset(248, 72), UDim2.fromOffset(230, 36), COLOR_NOCLIP_OFF, 11)
 
-local directSpeedBtn = makeButton(speedPage, "SpeedModeDirect", "CÁCH 1: ĐẶT WALKSpeed",
-    UDim2.fromOffset(12, 118), UDim2.fromOffset(244, 40), COLOR_NOCLIP_OFF, 12)
-local loopSpeedBtn = makeButton(speedPage, "SpeedModeLoop", "CÁCH 2: GIỮ WALKSpeed",
-    UDim2.fromOffset(264, 118), UDim2.fromOffset(244, 40), COLOR_NOCLIP_OFF, 12)
-
-local speedStatus = makeLabel(speedPage, "SpeedStatus", "Nhập tốc độ rồi nhấn ÁP DỤNG.",
-    UDim2.fromOffset(12, 170), UDim2.fromOffset(496, 50), 11)
+local speedStatus = makeLabel(speedSection, "SpeedStatus", "Nhập tốc độ rồi nhấn ÁP DỤNG.",
+    UDim2.fromOffset(10, 114), UDim2.fromOffset(468, 36), 10)
 speedStatus.Font = Enum.Font.Gotham
 speedStatus.TextColor3 = COLOR_HINT
 speedStatus.TextWrapped = true
@@ -2165,6 +2249,904 @@ loopSpeedBtn.Activated:Connect(function()
     setSpeedMode("loop")
 end)
 updateSpeedModeButtons()
+
+-- ===== INF JUMP, BUNNY HOP, WALK ON WATER, SWIM =====
+local MOVE = {}
+
+do
+    local jumpSection = makeMoveSection("JumpBhopSection", 136, 2)
+
+    makeLabel(jumpSection, "JumpBhopTitle", "NHẢY VÔ HẠN & BUNNY HOP",
+        UDim2.fromOffset(10, 6), UDim2.fromOffset(468, 20), 12).TextColor3 = COLOR_HINT
+
+    local infJumpBtn = makeButton(jumpSection, "InfJumpToggle", "INF JUMP: OFF",
+        UDim2.fromOffset(10, 30), UDim2.fromOffset(230, 36), COLOR_NOCLIP_OFF, 12)
+    local bhopBtn = makeButton(jumpSection, "BhopToggle", "BUNNY HOP: OFF",
+        UDim2.fromOffset(248, 30), UDim2.fromOffset(230, 36), COLOR_NOCLIP_OFF, 12)
+
+    makeLabel(jumpSection, "BhopSpeedLabel", "Tốc độ Bunny Hop (16 - 200):",
+        UDim2.fromOffset(10, 74), UDim2.fromOffset(210, 28), 11)
+
+    local bhopSpeedBox = Instance.new("TextBox")
+    bhopSpeedBox.Name = "BhopSpeedBox"
+    bhopSpeedBox.Position = UDim2.fromOffset(224, 74)
+    bhopSpeedBox.Size = UDim2.fromOffset(146, 28)
+    bhopSpeedBox.BackgroundColor3 = Color3.fromRGB(245, 245, 245)
+    bhopSpeedBox.BorderSizePixel = 0
+    bhopSpeedBox.Font = Enum.Font.GothamBold
+    bhopSpeedBox.Text = "36"
+    bhopSpeedBox.PlaceholderText = "16 - 200"
+    bhopSpeedBox.ClearTextOnFocus = false
+    bhopSpeedBox.TextColor3 = Color3.fromRGB(25, 30, 35)
+    bhopSpeedBox.TextSize = 13
+    bhopSpeedBox.Parent = jumpSection
+    makeCorner(bhopSpeedBox, UDim.new(0, 6))
+
+    local bhopApplyBtn = makeButton(jumpSection, "BhopApply", "ÁP DỤNG",
+        UDim2.fromOffset(378, 74), UDim2.fromOffset(100, 28), COLOR_PLUS, 11)
+
+    local jumpStatus = makeLabel(jumpSection, "JumpBhopStatus",
+        "Inf Jump: nhảy trên không. Bunny Hop: giữ Space để tự nhảy và tăng đà.",
+        UDim2.fromOffset(10, 106), UDim2.fromOffset(468, 24), 10)
+    jumpStatus.Font = Enum.Font.Gotham
+    jumpStatus.TextColor3 = COLOR_HINT
+    jumpStatus.TextWrapped = true
+
+    local waterSection = makeMoveSection("WaterSection", 136, 3)
+
+    makeLabel(waterSection, "WaterTitle", "NƯỚC: ĐI TRÊN MẶT NƯỚC & BƠI TỰ DO",
+        UDim2.fromOffset(10, 6), UDim2.fromOffset(468, 20), 12).TextColor3 = COLOR_HINT
+
+    local waterWalkBtn = makeButton(waterSection, "WaterWalkToggle", "WALK ON WATER: OFF",
+        UDim2.fromOffset(10, 30), UDim2.fromOffset(230, 36), COLOR_NOCLIP_OFF, 12)
+    local swimBtn = makeButton(waterSection, "SwimToggle", "SWIM: OFF",
+        UDim2.fromOffset(248, 30), UDim2.fromOffset(230, 36), COLOR_NOCLIP_OFF, 12)
+
+    makeLabel(waterSection, "SwimSpeedLabel", "Tốc độ Swim (10 - 200):",
+        UDim2.fromOffset(10, 74), UDim2.fromOffset(210, 28), 11)
+
+    local swimSpeedBox = Instance.new("TextBox")
+    swimSpeedBox.Name = "SwimSpeedBox"
+    swimSpeedBox.Position = UDim2.fromOffset(224, 74)
+    swimSpeedBox.Size = UDim2.fromOffset(146, 28)
+    swimSpeedBox.BackgroundColor3 = Color3.fromRGB(245, 245, 245)
+    swimSpeedBox.BorderSizePixel = 0
+    swimSpeedBox.Font = Enum.Font.GothamBold
+    swimSpeedBox.Text = "32"
+    swimSpeedBox.PlaceholderText = "10 - 200"
+    swimSpeedBox.ClearTextOnFocus = false
+    swimSpeedBox.TextColor3 = Color3.fromRGB(25, 30, 35)
+    swimSpeedBox.TextSize = 13
+    swimSpeedBox.Parent = waterSection
+    makeCorner(swimSpeedBox, UDim.new(0, 6))
+
+    local swimApplyBtn = makeButton(waterSection, "SwimApply", "ÁP DỤNG",
+        UDim2.fromOffset(378, 74), UDim2.fromOffset(100, 28), COLOR_PLUS, 11)
+
+    local waterStatus = makeLabel(waterSection, "WaterStatus",
+        "Walk on Water: đi trên nước. Swim: bơi tự do (Space/E lên, Q/Ctrl xuống).",
+        UDim2.fromOffset(10, 106), UDim2.fromOffset(468, 24), 10)
+    waterStatus.Font = Enum.Font.Gotham
+    waterStatus.TextColor3 = COLOR_HINT
+    waterStatus.TextWrapped = true
+
+    -- Inf Jump state
+    MOVE.infJump = false
+    local jumpConn = nil
+
+    local function refreshJumpButtons()
+        infJumpBtn.Text = "INF JUMP: " .. (MOVE.infJump and "ON" or "OFF")
+        infJumpBtn.BackgroundColor3 = MOVE.infJump and COLOR_FLY_ON or COLOR_NOCLIP_OFF
+    end
+
+    function MOVE.setInfJump(state)
+        MOVE.infJump = state == true
+        if MOVE.infJump then
+            if not jumpConn then
+                jumpConn = UserInputService.JumpRequest:Connect(function()
+                    if not MOVE.infJump or flying or FC.enabled then
+                        return
+                    end
+                    local char = player.Character
+                    local hum = char and char:FindFirstChildOfClass("Humanoid")
+                    if hum and hum.Health > 0 then
+                        pcall(function()
+                            hum:ChangeState(Enum.HumanoidStateType.Jumping)
+                        end)
+                    end
+                end)
+            end
+            jumpStatus.Text = "Inf Jump ON: có thể nhấn Space nhảy liên tục trên không."
+        else
+            if jumpConn then
+                jumpConn:Disconnect()
+                jumpConn = nil
+            end
+            jumpStatus.Text = "Inf Jump OFF."
+        end
+        refreshJumpButtons()
+    end
+
+    -- Bunny Hop state
+    MOVE.bhop = false
+    MOVE.bhopSpeed = 36
+    local bhopConn = nil
+
+    local function refreshBhopButtons()
+        bhopBtn.Text = "BUNNY HOP: " .. (MOVE.bhop and "ON" or "OFF")
+        bhopBtn.BackgroundColor3 = MOVE.bhop and COLOR_FLY_ON or COLOR_NOCLIP_OFF
+        bhopSpeedBox.Text = tostring(MOVE.bhopSpeed)
+    end
+
+    function MOVE.setBhopSpeed(value)
+        local num = tonumber(value)
+        if not num then
+            bhopSpeedBox.Text = tostring(MOVE.bhopSpeed)
+            jumpStatus.Text = "Tốc độ Bunny Hop không hợp lệ (16 - 200)."
+            return false
+        end
+        MOVE.bhopSpeed = math.floor(math.clamp(num, 16, 200) + 0.5)
+        bhopSpeedBox.Text = tostring(MOVE.bhopSpeed)
+        jumpStatus.Text = string.format("Đã đặt tốc độ Bunny Hop: %d.", MOVE.bhopSpeed)
+        return true
+    end
+
+    function MOVE.setBhop(state)
+        MOVE.bhop = state == true
+        if MOVE.bhop then
+            if not bhopConn then
+                bhopConn = RunService.Heartbeat:Connect(function()
+                    if not MOVE.bhop or flying or FC.enabled or MOVE.swim then
+                        return
+                    end
+                    if UserInputService:GetFocusedTextBox() then
+                        return
+                    end
+
+                    local char = player.Character
+                    local hum = char and char:FindFirstChildOfClass("Humanoid")
+                    local rootPart = char and char:FindFirstChild("HumanoidRootPart")
+                    if not (hum and rootPart and hum.Health > 0) then
+                        return
+                    end
+
+                    local spaceHeld = UserInputService:IsKeyDown(Enum.KeyCode.Space)
+                    if spaceHeld and hum.FloorMaterial ~= Enum.Material.Air
+                        and hum:GetState() ~= Enum.HumanoidStateType.Jumping then
+                        hum.Jump = true
+                    end
+
+                    if hum.MoveDirection.Magnitude > 0
+                        and (spaceHeld or hum.FloorMaterial == Enum.Material.Air) then
+                        local vel = rootPart.AssemblyLinearVelocity
+                        local dir = hum.MoveDirection.Unit * MOVE.bhopSpeed
+                        rootPart.AssemblyLinearVelocity = Vector3.new(dir.X, vel.Y, dir.Z)
+                    end
+                end)
+            end
+            jumpStatus.Text = string.format("Bunny Hop ON (tốc độ %d). Giữ Space + di chuyển.", MOVE.bhopSpeed)
+        else
+            if bhopConn then
+                bhopConn:Disconnect()
+                bhopConn = nil
+            end
+            jumpStatus.Text = "Bunny Hop OFF."
+        end
+        refreshBhopButtons()
+    end
+
+    -- Walk on Water state
+    MOVE.waterWalk = false
+    local waterConn = nil
+    local waterPlatform = nil
+    local waterRayParams = RaycastParams.new()
+    waterRayParams.FilterType = Enum.RaycastFilterType.Exclude
+    waterRayParams.IgnoreWater = false
+
+    local function ensureWaterPlatform()
+        if waterPlatform and waterPlatform.Parent then
+            return waterPlatform
+        end
+        local part = Instance.new("Part")
+        part.Name = "VHT_WaterPlatform"
+        part.Size = Vector3.new(14, 1, 14)
+        part.Anchored = true
+        part.CanCollide = false
+        part.CanTouch = false
+        part.CanQuery = false
+        part.Transparency = 1
+        part.Material = Enum.Material.SmoothPlastic
+        part.CFrame = CFrame.new(0, -99999, 0)
+        part.Parent = workspace
+        waterPlatform = part
+        return part
+    end
+
+    local function isWaterHit(hit)
+        if not hit then
+            return false
+        end
+        if hit.Material == Enum.Material.Water then
+            return true
+        end
+        local inst = hit.Instance
+        if inst and inst ~= workspace.Terrain and inst:IsA("BasePart")
+            and not inst.CanCollide and string.find(string.lower(inst.Name), "water", 1, true) then
+            return true
+        end
+        return false
+    end
+
+    local function refreshWaterButtons()
+        waterWalkBtn.Text = "WALK ON WATER: " .. (MOVE.waterWalk and "ON" or "OFF")
+        waterWalkBtn.BackgroundColor3 = MOVE.waterWalk and COLOR_FLY_ON or COLOR_NOCLIP_OFF
+        swimBtn.Text = "SWIM: " .. (MOVE.swim and "ON" or "OFF")
+        swimBtn.BackgroundColor3 = MOVE.swim and COLOR_FLY_ON or COLOR_NOCLIP_OFF
+        swimSpeedBox.Text = tostring(MOVE.swimSpeed)
+    end
+
+    function MOVE.setWaterWalk(state)
+        MOVE.waterWalk = state == true
+        if MOVE.waterWalk then
+            if MOVE.swim then
+                MOVE.setSwim(false)
+            end
+            local platform = ensureWaterPlatform()
+            if not waterConn then
+                waterConn = RunService.Heartbeat:Connect(function()
+                    if not MOVE.waterWalk then
+                        return
+                    end
+                    local char = player.Character
+                    local hum = char and char:FindFirstChildOfClass("Humanoid")
+                    local rootPart = char and char:FindFirstChild("HumanoidRootPart")
+                    if not (hum and rootPart and hum.Health > 0) then
+                        platform.CanCollide = false
+                        return
+                    end
+
+                    pcall(function()
+                        hum:SetStateEnabled(Enum.HumanoidStateType.Swimming, false)
+                    end)
+
+                    waterRayParams.FilterDescendantsInstances = { char, platform }
+                    local origin = rootPart.Position + Vector3.new(0, 6, 0)
+                    local hit = workspace:Raycast(origin, Vector3.new(0, -18, 0), waterRayParams)
+                    if isWaterHit(hit) then
+                        local surfaceY = hit.Position.Y
+                        platform.CFrame = CFrame.new(rootPart.Position.X, surfaceY - 0.5, rootPart.Position.Z)
+                        platform.CanCollide = true
+
+                        if rootPart.Position.Y < surfaceY + 1.5 and not flying then
+                            local vel = rootPart.AssemblyLinearVelocity
+                            rootPart.AssemblyLinearVelocity = Vector3.new(vel.X, math.max(vel.Y, 0), vel.Z)
+                            rootPart.CFrame = CFrame.new(rootPart.Position.X, surfaceY + 2.8, rootPart.Position.Z)
+                                * (rootPart.CFrame - rootPart.CFrame.Position)
+                        end
+                        if hum:GetState() == Enum.HumanoidStateType.Swimming then
+                            pcall(function()
+                                hum:ChangeState(Enum.HumanoidStateType.Running)
+                            end)
+                        end
+                    else
+                        platform.CanCollide = false
+                    end
+                end)
+            end
+            waterStatus.Text = "Walk on Water ON: có thể đi bộ trên mặt nước."
+        else
+            if waterConn then
+                waterConn:Disconnect()
+                waterConn = nil
+            end
+            if waterPlatform then
+                waterPlatform:Destroy()
+                waterPlatform = nil
+            end
+            local char = player.Character
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            if hum then
+                pcall(function()
+                    hum:SetStateEnabled(Enum.HumanoidStateType.Swimming, true)
+                end)
+            end
+            waterStatus.Text = "Walk on Water OFF."
+        end
+        refreshWaterButtons()
+    end
+
+    -- Swim state (bơi tự do)
+    MOVE.swim = false
+    MOVE.swimSpeed = 32
+    local swimConn = nil
+    local savedGravity = nil
+    local SWIM_DISABLED_STATES = {
+        Enum.HumanoidStateType.Running,
+        Enum.HumanoidStateType.RunningNoPhysics,
+        Enum.HumanoidStateType.Freefall,
+        Enum.HumanoidStateType.FallingDown,
+        Enum.HumanoidStateType.Landed,
+        Enum.HumanoidStateType.GettingUp,
+        Enum.HumanoidStateType.Climbing,
+        Enum.HumanoidStateType.Jumping,
+    }
+
+    local function setSwimHumanoidStates(hum, enabled)
+        for _, st in ipairs(SWIM_DISABLED_STATES) do
+            pcall(function()
+                hum:SetStateEnabled(st, enabled)
+            end)
+        end
+    end
+
+    function MOVE.setSwimSpeed(value)
+        local num = tonumber(value)
+        if not num then
+            swimSpeedBox.Text = tostring(MOVE.swimSpeed)
+            waterStatus.Text = "Tốc độ Swim không hợp lệ (10 - 200)."
+            return false
+        end
+        MOVE.swimSpeed = math.floor(math.clamp(num, 10, 200) + 0.5)
+        swimSpeedBox.Text = tostring(MOVE.swimSpeed)
+        waterStatus.Text = string.format("Đã đặt tốc độ Swim: %d.", MOVE.swimSpeed)
+        return true
+    end
+
+    function MOVE.setSwim(state)
+        MOVE.swim = state == true
+        if MOVE.swim then
+            if MOVE.waterWalk then
+                MOVE.setWaterWalk(false)
+            end
+            if flying and stopFlight then
+                stopFlight()
+            end
+
+            if savedGravity == nil then
+                savedGravity = workspace.Gravity
+            end
+            workspace.Gravity = 0
+
+            local char = player.Character
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            if hum then
+                setSwimHumanoidStates(hum, false)
+                pcall(function()
+                    hum:ChangeState(Enum.HumanoidStateType.Swimming)
+                end)
+            end
+
+            if not swimConn then
+                swimConn = RunService.Heartbeat:Connect(function()
+                    if not MOVE.swim then
+                        return
+                    end
+                    local currentChar = player.Character
+                    local currentHum = currentChar and currentChar:FindFirstChildOfClass("Humanoid")
+                    local rootPart = currentChar and currentChar:FindFirstChild("HumanoidRootPart")
+                    if not (currentHum and rootPart and currentHum.Health > 0) then
+                        return
+                    end
+
+                    setSwimHumanoidStates(currentHum, false)
+                    if currentHum:GetState() ~= Enum.HumanoidStateType.Swimming then
+                        pcall(function()
+                            currentHum:ChangeState(Enum.HumanoidStateType.Swimming)
+                        end)
+                    end
+
+                    local camera = workspace.CurrentCamera
+                    if not camera then
+                        return
+                    end
+
+                    local moveVec = Vector3.zero
+                    if not UserInputService:GetFocusedTextBox() then
+                        if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+                            moveVec += camera.CFrame.LookVector
+                        end
+                        if UserInputService:IsKeyDown(Enum.KeyCode.S) then
+                            moveVec -= camera.CFrame.LookVector
+                        end
+                        if UserInputService:IsKeyDown(Enum.KeyCode.D) then
+                            moveVec += camera.CFrame.RightVector
+                        end
+                        if UserInputService:IsKeyDown(Enum.KeyCode.A) then
+                            moveVec -= camera.CFrame.RightVector
+                        end
+                        if UserInputService:IsKeyDown(Enum.KeyCode.Space)
+                            or UserInputService:IsKeyDown(Enum.KeyCode.E) then
+                            moveVec += Vector3.new(0, 1, 0)
+                        end
+                        if UserInputService:IsKeyDown(Enum.KeyCode.Q)
+                            or UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+                            moveVec -= Vector3.new(0, 1, 0)
+                        end
+                    end
+
+                    if moveVec.Magnitude > 0 then
+                        rootPart.AssemblyLinearVelocity = moveVec.Unit * MOVE.swimSpeed
+                    else
+                        rootPart.AssemblyLinearVelocity = rootPart.AssemblyLinearVelocity * 0.75
+                    end
+                end)
+            end
+            waterStatus.Text = string.format("Swim ON (tốc độ %d): WASD theo camera, Space/E lên, Q/Ctrl xuống.", MOVE.swimSpeed)
+        else
+            if swimConn then
+                swimConn:Disconnect()
+                swimConn = nil
+            end
+            if savedGravity ~= nil then
+                workspace.Gravity = savedGravity
+                savedGravity = nil
+            end
+            local char = player.Character
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            if hum then
+                setSwimHumanoidStates(hum, true)
+                pcall(function()
+                    hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+                end)
+            end
+            waterStatus.Text = "Swim OFF."
+        end
+        refreshWaterButtons()
+    end
+
+    function MOVE.onCharacterAdded(newCharacter)
+        if MOVE.waterWalk or MOVE.swim then
+            task.defer(function()
+                local newHum = newCharacter:WaitForChild("Humanoid", 10)
+                if not newHum then
+                    return
+                end
+                if MOVE.waterWalk then
+                    pcall(function()
+                        newHum:SetStateEnabled(Enum.HumanoidStateType.Swimming, false)
+                    end)
+                elseif MOVE.swim then
+                    setSwimHumanoidStates(newHum, false)
+                    pcall(function()
+                        newHum:ChangeState(Enum.HumanoidStateType.Swimming)
+                    end)
+                end
+            end)
+        end
+    end
+
+    function MOVE.destroy()
+        MOVE.setInfJump(false)
+        MOVE.setBhop(false)
+        MOVE.setWaterWalk(false)
+        MOVE.setSwim(false)
+    end
+
+    infJumpBtn.Activated:Connect(function()
+        MOVE.setInfJump(not MOVE.infJump)
+    end)
+    bhopBtn.Activated:Connect(function()
+        MOVE.setBhop(not MOVE.bhop)
+    end)
+    bhopApplyBtn.Activated:Connect(function()
+        MOVE.setBhopSpeed(bhopSpeedBox.Text)
+    end)
+    bhopSpeedBox.FocusLost:Connect(function(enterPressed)
+        if enterPressed then
+            MOVE.setBhopSpeed(bhopSpeedBox.Text)
+        end
+    end)
+
+    waterWalkBtn.Activated:Connect(function()
+        MOVE.setWaterWalk(not MOVE.waterWalk)
+    end)
+    swimBtn.Activated:Connect(function()
+        MOVE.setSwim(not MOVE.swim)
+    end)
+    swimApplyBtn.Activated:Connect(function()
+        MOVE.setSwimSpeed(swimSpeedBox.Text)
+    end)
+    swimSpeedBox.FocusLost:Connect(function(enterPressed)
+        if enterPressed then
+            MOVE.setSwimSpeed(swimSpeedBox.Text)
+        end
+    end)
+
+    refreshJumpButtons()
+    refreshBhopButtons()
+    refreshWaterButtons()
+end
+
+-- ===== TAB PLAYER (ANTI-AFK + TP TO PLAYER) =====
+local PLAYER_TAB = {}
+PLAYER_TAB.page = Instance.new("Frame")
+PLAYER_TAB.page.Name = "PlayerPage"
+PLAYER_TAB.page.Position = UDim2.fromOffset(0, 120)
+PLAYER_TAB.page.Size = UDim2.fromOffset(520, 386)
+PLAYER_TAB.page.BackgroundTransparency = 1
+PLAYER_TAB.page.Visible = false
+PLAYER_TAB.page.Parent = main
+
+do
+    local playerPage = PLAYER_TAB.page
+
+    makeLabel(playerPage, "AfkTitle", "CHỐNG TREO MÁY (ANTI-AFK)",
+        UDim2.fromOffset(12, 6), UDim2.fromOffset(496, 18), 11).TextColor3 = COLOR_HINT
+
+    local antiAfkBtn = makeButton(playerPage, "AntiAfkToggle", "ANTI-AFK: OFF",
+        UDim2.fromOffset(12, 26), UDim2.fromOffset(200, 34), COLOR_NOCLIP_OFF, 12)
+
+    local antiAfkStatus = makeLabel(playerPage, "AntiAfkStatus", "Trạng thái: Đang tắt",
+        UDim2.fromOffset(220, 26), UDim2.fromOffset(288, 34), 10)
+    antiAfkStatus.Font = Enum.Font.Gotham
+    antiAfkStatus.TextColor3 = COLOR_HINT
+    antiAfkStatus.TextWrapped = true
+
+    makeLabel(playerPage, "TpPlayerTitle", "DỊCH CHUYỂN TỚI NGƯỜI CHƠI (TP TO PLAYER)",
+        UDim2.fromOffset(12, 68), UDim2.fromOffset(496, 18), 11).TextColor3 = COLOR_HINT
+
+    local searchBox = Instance.new("TextBox")
+    searchBox.Name = "PlayerSearch"
+    searchBox.Position = UDim2.fromOffset(12, 90)
+    searchBox.Size = UDim2.fromOffset(366, 32)
+    searchBox.BackgroundColor3 = Color3.fromRGB(245, 245, 245)
+    searchBox.BorderSizePixel = 0
+    searchBox.Font = Enum.Font.Gotham
+    searchBox.Text = ""
+    searchBox.PlaceholderText = "Tìm theo tên hoặc DisplayName..."
+    searchBox.ClearTextOnFocus = false
+    searchBox.TextColor3 = Color3.fromRGB(25, 30, 35)
+    searchBox.TextSize = 12
+    searchBox.Parent = playerPage
+    makeCorner(searchBox, UDim.new(0, 7))
+
+    local refreshPlayersBtn = makeButton(playerPage, "RefreshPlayers", "LÀM MỚI",
+        UDim2.fromOffset(386, 90), UDim2.fromOffset(122, 32), COLOR_PLUS, 12)
+
+    local playerListFrame = Instance.new("ScrollingFrame")
+    playerListFrame.Name = "PlayerList"
+    playerListFrame.Position = UDim2.fromOffset(12, 128)
+    playerListFrame.Size = UDim2.fromOffset(496, 224)
+    playerListFrame.BackgroundColor3 = COLOR_LIST
+    playerListFrame.BorderSizePixel = 0
+    playerListFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+    playerListFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    playerListFrame.ScrollBarThickness = 5
+    playerListFrame.Parent = playerPage
+    makeCorner(playerListFrame, UDim.new(0, 8))
+
+    local pLayout = Instance.new("UIListLayout")
+    pLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    pLayout.Padding = UDim.new(0, 5)
+    pLayout.Parent = playerListFrame
+
+    local pPadding = Instance.new("UIPadding")
+    pPadding.PaddingTop = UDim.new(0, 6)
+    pPadding.PaddingLeft = UDim.new(0, 6)
+    pPadding.PaddingRight = UDim.new(0, 6)
+    pPadding.PaddingBottom = UDim.new(0, 6)
+    pPadding.Parent = playerListFrame
+
+    local playerStatus = makeLabel(playerPage, "PlayerStatus",
+        "Chọn người chơi bên trên rồi bấm TP để dịch chuyển tới.",
+        UDim2.fromOffset(12, 358), UDim2.fromOffset(496, 22), 10)
+    playerStatus.Font = Enum.Font.Gotham
+    playerStatus.TextColor3 = COLOR_HINT
+
+    -- Anti-AFK logic
+    PLAYER_TAB.antiAfk = false
+    PLAYER_TAB.afkCount = 0
+    local idleConn = nil
+
+    local function updateAfkUI()
+        antiAfkBtn.Text = "ANTI-AFK: " .. (PLAYER_TAB.antiAfk and "ON" or "OFF")
+        antiAfkBtn.BackgroundColor3 = PLAYER_TAB.antiAfk and COLOR_FLY_ON or COLOR_NOCLIP_OFF
+        if PLAYER_TAB.antiAfk then
+            antiAfkStatus.Text = string.format("Đang bật · Đã chặn kick AFK %d lần", PLAYER_TAB.afkCount)
+        else
+            antiAfkStatus.Text = "Trạng thái: Đang tắt"
+        end
+    end
+
+    function PLAYER_TAB.setAntiAfk(state)
+        PLAYER_TAB.antiAfk = state == true
+        if PLAYER_TAB.antiAfk then
+            if not idleConn then
+                idleConn = player.Idled:Connect(function()
+                    if not PLAYER_TAB.antiAfk then
+                        return
+                    end
+                    local ok = pcall(function()
+                        local cam = workspace.CurrentCamera
+                        local cf = cam and cam.CFrame or CFrame.new()
+                        VirtualUser:CaptureController()
+                        VirtualUser:ClickButton2(Vector2.new(0, 0), cf)
+                    end)
+                    if ok then
+                        PLAYER_TAB.afkCount += 1
+                        updateAfkUI()
+                    end
+                end)
+            end
+        else
+            if idleConn then
+                idleConn:Disconnect()
+                idleConn = nil
+            end
+        end
+        updateAfkUI()
+    end
+
+    antiAfkBtn.Activated:Connect(function()
+        PLAYER_TAB.setAntiAfk(not PLAYER_TAB.antiAfk)
+    end)
+
+    -- TP to Player logic
+    local distanceLabels = {}
+
+    local function getDistanceText(targetPlayer)
+        local myChar = player.Character
+        local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+        local targetChar = targetPlayer.Character
+        local targetRoot = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+        if not targetRoot then
+            return "Chưa spawn"
+        end
+        if not myRoot then
+            return "Đã spawn"
+        end
+        local dist = (targetRoot.Position - myRoot.Position).Magnitude
+        return string.format("%.0f studs", dist)
+    end
+
+    local function formatPlayerRowText(targetPlayer)
+        if targetPlayer.DisplayName ~= targetPlayer.Name then
+            return string.format("%s (@%s)  ·  %s",
+                targetPlayer.DisplayName, targetPlayer.Name, getDistanceText(targetPlayer))
+        end
+        return string.format("%s  ·  %s", targetPlayer.Name, getDistanceText(targetPlayer))
+    end
+
+    local function teleportToPlayer(targetPlayer)
+        if not targetPlayer or not targetPlayer.Parent then
+            playerStatus.Text = "Người chơi đã rời server."
+            PLAYER_TAB.refreshPlayers()
+            return
+        end
+
+        local myChar = player.Character
+        local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+        if not myRoot then
+            playerStatus.Text = "Nhân vật của bạn chưa sẵn sàng."
+            return
+        end
+
+        local targetChar = targetPlayer.Character
+        local targetRoot = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+        if not targetRoot then
+            playerStatus.Text = targetPlayer.DisplayName .. " chưa spawn trong map."
+            return
+        end
+
+        if FC.enabled then
+            stopFreecam(false)
+        end
+
+        local ok, err = pcall(function()
+            myRoot.AssemblyLinearVelocity = Vector3.zero
+            myRoot.CFrame = targetRoot.CFrame * CFrame.new(0, 3, 2.5)
+        end)
+        if ok then
+            playerStatus.Text = "Đã dịch chuyển tới: " .. targetPlayer.DisplayName
+        else
+            playerStatus.Text = "TP thất bại: " .. tostring(err)
+        end
+    end
+
+    function PLAYER_TAB.refreshPlayers()
+        table.clear(distanceLabels)
+        for _, child in ipairs(playerListFrame:GetChildren()) do
+            if child:IsA("Frame") or child:IsA("TextLabel") then
+                child:Destroy()
+            end
+        end
+
+        local query = string.lower(searchBox.Text:gsub("^%s+", ""):gsub("%s+$", ""))
+        local candidates = {}
+        for _, otherPlayer in ipairs(Players:GetPlayers()) do
+            if otherPlayer ~= player then
+                local nameMatch = query == ""
+                    or string.find(string.lower(otherPlayer.Name), query, 1, true)
+                    or string.find(string.lower(otherPlayer.DisplayName), query, 1, true)
+                if nameMatch then
+                    candidates[#candidates + 1] = otherPlayer
+                end
+            end
+        end
+
+        table.sort(candidates, function(a, b)
+            return string.lower(a.DisplayName) < string.lower(b.DisplayName)
+        end)
+
+        if #candidates == 0 then
+            local empty = makeLabel(playerListFrame, "Empty",
+                query == "" and "Không có người chơi nào khác trong server." or "Không tìm thấy người chơi phù hợp.",
+                UDim2.fromOffset(4, 6), UDim2.new(1, -8, 0, 24), 11)
+            empty.Font = Enum.Font.Gotham
+            empty.TextColor3 = COLOR_HINT
+            empty.TextXAlignment = Enum.TextXAlignment.Center
+            playerStatus.Text = "0 người chơi hiển thị."
+            return
+        end
+
+        for index, otherPlayer in ipairs(candidates) do
+            local row = Instance.new("Frame")
+            row.Name = "PlayerRow_" .. otherPlayer.Name
+            row.Size = UDim2.new(1, 0, 0, 38)
+            row.BackgroundColor3 = COLOR_ROW
+            row.BorderSizePixel = 0
+            row.LayoutOrder = index
+            row.Parent = playerListFrame
+            makeCorner(row, UDim.new(0, 6))
+
+            local label = makeLabel(row, "Info", formatPlayerRowText(otherPlayer),
+                UDim2.fromOffset(10, 0), UDim2.new(1, -96, 1, 0), 11)
+            label.Font = Enum.Font.Gotham
+
+            local tpBtn = makeButton(row, "TP", "TP",
+                UDim2.new(1, -82, 0.5, -13), UDim2.fromOffset(72, 26), COLOR_PLUS, 11)
+
+            distanceLabels[otherPlayer] = label
+
+            tpBtn.Activated:Connect(function()
+                teleportToPlayer(otherPlayer)
+            end)
+        end
+
+        playerStatus.Text = string.format("Đang hiển thị %d người chơi.", #candidates)
+    end
+
+    searchBox:GetPropertyChangedSignal("Text"):Connect(PLAYER_TAB.refreshPlayers)
+    refreshPlayersBtn.Activated:Connect(PLAYER_TAB.refreshPlayers)
+
+    trackConnection(Players.PlayerAdded:Connect(function()
+        if not isDestroyed and playerPage.Visible then
+            PLAYER_TAB.refreshPlayers()
+        end
+    end))
+    trackConnection(Players.PlayerRemoving:Connect(function()
+        if not isDestroyed and playerPage.Visible then
+            task.defer(PLAYER_TAB.refreshPlayers)
+        end
+    end))
+
+    task.spawn(function()
+        while not isDestroyed and gui.Parent do
+            if playerPage.Visible and windowOpen then
+                for targetPlayer, label in pairs(distanceLabels) do
+                    if targetPlayer.Parent and label.Parent then
+                        label.Text = formatPlayerRowText(targetPlayer)
+                    end
+                end
+            end
+            task.wait(0.5)
+        end
+    end)
+
+    function PLAYER_TAB.destroy()
+        PLAYER_TAB.setAntiAfk(false)
+        table.clear(distanceLabels)
+    end
+
+    updateAfkUI()
+    PLAYER_TAB.refreshPlayers()
+end
+
+-- ===== TAB SYSTEM (THÔNG TIN PHIÊN, REJOIN, DESTROY SCRIPT) =====
+local SYSTEM_TAB = {}
+SYSTEM_TAB.page = Instance.new("Frame")
+SYSTEM_TAB.page.Name = "SystemPage"
+SYSTEM_TAB.page.Position = UDim2.fromOffset(0, 120)
+SYSTEM_TAB.page.Size = UDim2.fromOffset(520, 386)
+SYSTEM_TAB.page.BackgroundTransparency = 1
+SYSTEM_TAB.page.Visible = false
+SYSTEM_TAB.page.Parent = main
+
+do
+    local systemPage = SYSTEM_TAB.page
+
+    makeLabel(systemPage, "SystemTitle", "HỆ THỐNG & PHIÊN GAME",
+        UDim2.fromOffset(12, 10), UDim2.fromOffset(496, 22), 14)
+
+    local infoCard = Instance.new("Frame")
+    infoCard.Name = "SessionInfoCard"
+    infoCard.Position = UDim2.fromOffset(12, 38)
+    infoCard.Size = UDim2.fromOffset(496, 92)
+    infoCard.BackgroundColor3 = COLOR_LIST
+    infoCard.BorderSizePixel = 0
+    infoCard.Parent = systemPage
+    makeCorner(infoCard, UDim.new(0, 8))
+
+    local infoText = makeLabel(infoCard, "SessionInfoText", "",
+        UDim2.fromOffset(12, 8), UDim2.fromOffset(472, 76), 11)
+    infoText.Font = Enum.Font.Gotham
+    infoText.TextWrapped = true
+    infoText.TextYAlignment = Enum.TextYAlignment.Top
+
+    local function updateSessionInfo()
+        local jobIdText = (game.JobId and game.JobId ~= "") and game.JobId or "(Trống / Studio)"
+        infoText.Text = string.format("Game: %s\nPlaceId: %s\nJobId: %s",
+            tostring(gameName), tostring(game.PlaceId), jobIdText)
+    end
+    updateSessionInfo()
+
+    local copyJobBtn = makeButton(systemPage, "CopyJobId", "SAO CHÉP JOB ID",
+        UDim2.fromOffset(12, 140), UDim2.fromOffset(496, 36), COLOR_MINUS, 12)
+
+    local rejoinBtn = makeButton(systemPage, "RejoinServer", "REJOIN SERVER",
+        UDim2.fromOffset(12, 186), UDim2.fromOffset(496, 44), COLOR_FLY_OFF, 14)
+
+    local destroyBtn = makeButton(systemPage, "DestroyScript", "DESTROY SCRIPT",
+        UDim2.fromOffset(12, 240), UDim2.fromOffset(496, 44), COLOR_CLOSE, 14)
+
+    local systemStatus = makeLabel(systemPage, "SystemStatus",
+        "Rejoin: vào lại đúng server hiện tại. Destroy Script: tắt mọi chức năng và xóa UI.",
+        UDim2.fromOffset(12, 296), UDim2.fromOffset(496, 56), 10)
+    systemStatus.Font = Enum.Font.Gotham
+    systemStatus.TextColor3 = COLOR_HINT
+    systemStatus.TextWrapped = true
+
+    function SYSTEM_TAB.setStatus(msg)
+        systemStatus.Text = msg
+    end
+
+    copyJobBtn.Activated:Connect(function()
+        updateSessionInfo()
+        local clip = setclipboard or toclipboard or (Clipboard and Clipboard.set)
+        if type(clip) ~= "function" then
+            SYSTEM_TAB.setStatus("Executor không hỗ trợ copy clipboard.")
+            return
+        end
+        local job = (game.JobId and game.JobId ~= "") and game.JobId or tostring(game.PlaceId)
+        local ok, err = pcall(clip, job)
+        if ok then
+            SYSTEM_TAB.setStatus("Đã sao chép: " .. job)
+        else
+            SYSTEM_TAB.setStatus("Không thể sao chép: " .. tostring(err))
+        end
+    end)
+
+    rejoinBtn.Activated:Connect(function()
+        rejoinServer(SYSTEM_TAB.setStatus)
+    end)
+
+    local destroyArmed = false
+    local destroyToken = 0
+
+    destroyBtn.Activated:Connect(function()
+        if not destroyArmed then
+            destroyArmed = true
+            destroyToken += 1
+            local currentToken = destroyToken
+            destroyBtn.Text = "XÁC NHẬN HỦY SCRIPT? (BẤM LẠI)"
+            SYSTEM_TAB.setStatus("Bấm lại DESTROY SCRIPT trong 4 giây để xác nhận gỡ hoàn toàn script.")
+            task.delay(4, function()
+                if destroyArmed and destroyToken == currentToken and not isDestroyed then
+                    destroyArmed = false
+                    destroyBtn.Text = "DESTROY SCRIPT"
+                    SYSTEM_TAB.setStatus("Đã hủy thao tác Destroy Script.")
+                end
+            end)
+            return
+        end
+
+        if destroyScript then
+            destroyScript(true)
+        end
+    end)
+
+    SYSTEM_TAB.refreshInfo = updateSessionInfo
+end
 
 local function refreshToggles()
     if flying then
@@ -2538,6 +3520,9 @@ end)
 FC.refreshKeybind()
 
 local function startFlight()
+    if MOVE and MOVE.swim then
+        MOVE.setSwim(false)
+    end
     getCharacter()
     if not humanoid or not root or humanoid.Health <= 0 then
         return
@@ -3439,12 +4424,14 @@ end
 
 local function showTab(tabName)
     flyPage.Visible = tabName == "FLY"
-    speedPage.Visible = tabName == "SPEED"
+    movePage.Visible = tabName == "MOVE"
     teleportPage.Visible = tabName == "TELEPORT"
+    PLAYER_TAB.page.Visible = tabName == "PLAYER"
     Aim.Page.Visible = tabName == "AIM"
     espPage.Visible = tabName == "ESP"
     ZM.page.Visible = tabName == "VISUAL"
     serverPage.Visible = tabName == "SERVER"
+    SYSTEM_TAB.page.Visible = tabName == "SYSTEM"
     SET.page.Visible = tabName == "SETTING"
 
     local group = TABS.groupOf[tabName]
@@ -3463,6 +4450,10 @@ local function showTab(tabName)
 
     if tabName == "SERVER" and not serverLoaded then
         loadServers()
+    elseif tabName == "PLAYER" then
+        PLAYER_TAB.refreshPlayers()
+    elseif tabName == "SYSTEM" and SYSTEM_TAB.refreshInfo then
+        SYSTEM_TAB.refreshInfo()
     end
 end
 
@@ -3478,14 +4469,19 @@ TABS.groupBtn.GAME.Activated:Connect(function()
     if TABS.current ~= "GAME" then showTab(TABS.groups.GAME[1]) end
 end)
 flyTab.Activated:Connect(function() showTab("FLY") end)
-speedTab.Activated:Connect(function() showTab("SPEED") end)
+moveTab.Activated:Connect(function() showTab("MOVE") end)
 teleportTab.Activated:Connect(function() showTab("TELEPORT") end)
+playerTab.Activated:Connect(function() showTab("PLAYER") end)
 aimTab.Activated:Connect(function() showTab("AIM") end)
 espTab.Activated:Connect(function() showTab("ESP") end)
 ZM.tab.Activated:Connect(function() showTab("VISUAL") end)
 serverTab.Activated:Connect(function() showTab("SERVER") end)
+systemTab.Activated:Connect(function() showTab("SYSTEM") end)
 SET.tab.Activated:Connect(function() showTab("SETTING") end)
 refreshBtn.Activated:Connect(loadServers)
+rejoinQuickBtn.Activated:Connect(function()
+    rejoinServer(setStatus)
+end)
 minimizeBtn.Activated:Connect(minimizeWindow)
 
 maxBox.FocusLost:Connect(function()
@@ -3507,13 +4503,16 @@ sortBtn.Activated:Connect(function()
     end
 end)
 
-UserInputService.InputBegan:Connect(function(input, processed)
+trackConnection(UserInputService.InputBegan:Connect(function(input, processed)
 
     if SET.capturing and input.UserInputType == Enum.UserInputType.Keyboard then
         SET.capturing = false
         if input.KeyCode == Enum.KeyCode.Escape then
             SET.setStatus("Đã hủy gán phím popup.")
-        elseif input.KeyCode ~= Enum.KeyCode.Unknown and not SET.reserved[input.KeyCode] and input.KeyCode ~= FC.key then
+        elseif input.KeyCode ~= Enum.KeyCode.Unknown
+            and not SET.reserved[input.KeyCode]
+            and input.KeyCode ~= FC.key
+            and input.KeyCode ~= Aim.ToggleKey then
             SET.windowKey = input.KeyCode
             SET.setStatus("Đã gán phím popup: " .. SET.windowKey.Name)
         else
@@ -3558,10 +4557,12 @@ UserInputService.InputBegan:Connect(function(input, processed)
             [Enum.KeyCode.F] = true,
             [Enum.KeyCode.N] = true,
             [Enum.KeyCode.G] = true,
-            [Enum.KeyCode.RightShift] = true,
         }
 
-        if input.KeyCode ~= Enum.KeyCode.Unknown and not reservedKeys[input.KeyCode] then
+        if input.KeyCode ~= Enum.KeyCode.Unknown
+            and not reservedKeys[input.KeyCode]
+            and input.KeyCode ~= SET.windowKey
+            and input.KeyCode ~= Aim.ToggleKey then
             FC.key = input.KeyCode
             FC.capturing = false
             FC.refreshKeybind()
@@ -3595,9 +4596,14 @@ UserInputService.InputBegan:Connect(function(input, processed)
     elseif input.KeyCode == SET.windowKey then
         toggleWindow()
     end
-end)
+end))
 
-closeBtn.Activated:Connect(function()
+destroyScript = function(animate)
+    if isDestroyed then
+        return
+    end
+    isDestroyed = true
+
     if FC.enabled then stopFreecam(false) end
     if flying then
         stopFlight()
@@ -3608,23 +4614,32 @@ closeBtn.Activated:Connect(function()
     Aim.destroy()
     VIS.destroy()
     stopSpeedMode(true)
+    MOVE.destroy()
+    PLAYER_TAB.destroy()
+    disconnectAllConnections()
 
-    if windowOpen then
+    if animate and windowOpen then
         windowOpen = false
         local tween = TweenService:Create(main, TWEEN_CLOSE, {
             Size = BUBBLE_SIZE,
             Position = bubble.Position,
         })
         tween.Completed:Once(function()
-            gui:Destroy()
+            if gui then
+                gui:Destroy()
+            end
         end)
         tween:Play()
-    else
+    elseif gui then
         gui:Destroy()
     end
+end
+
+closeBtn.Activated:Connect(function()
+    destroyScript(true)
 end)
 
-player.CharacterAdded:Connect(function(newCharacter)
+trackConnection(player.CharacterAdded:Connect(function(newCharacter)
     if FC.enabled then stopFreecam(false) end
     if flying then
         stopFlight()
@@ -3633,6 +4648,8 @@ player.CharacterAdded:Connect(function(newCharacter)
     character = newCharacter
     humanoid = nil
     root = nil
+
+    MOVE.onCharacterAdded(newCharacter)
 
     if speedMode then
         task.defer(function()
@@ -3647,7 +4664,7 @@ player.CharacterAdded:Connect(function(newCharacter)
             end
         end)
     end
-end)
+end))
 
 function SET.build()
     return {
@@ -3659,6 +4676,13 @@ function SET.build()
         noclip = noclip,
         speedMode = speedMode,
         walkSpeed = requestedWalkSpeed,
+        infJump = MOVE.infJump,
+        bunnyHop = MOVE.bhop,
+        bhopSpeed = MOVE.bhopSpeed,
+        walkOnWater = MOVE.waterWalk,
+        swim = MOVE.swim,
+        swimSpeed = MOVE.swimSpeed,
+        antiAfk = PLAYER_TAB.antiAfk,
         windowKey = SET.windowKey.Name,
         freecamKey = FC.key.Name,
         freecamSpeed = FC.speedBox.Text,
@@ -3700,6 +4724,27 @@ function SET.applyConfig(data)
     if type(data.walkSpeed) == "number" then
         requestedWalkSpeed = data.walkSpeed
         walkSpeedBox.Text = tostring(data.walkSpeed)
+    end
+    if type(data.bhopSpeed) == "number" then
+        MOVE.setBhopSpeed(data.bhopSpeed)
+    end
+    if type(data.swimSpeed) == "number" then
+        MOVE.setSwimSpeed(data.swimSpeed)
+    end
+    if type(data.infJump) == "boolean" then
+        MOVE.setInfJump(data.infJump)
+    end
+    if type(data.bunnyHop) == "boolean" then
+        MOVE.setBhop(data.bunnyHop)
+    end
+    if type(data.walkOnWater) == "boolean" then
+        MOVE.setWaterWalk(data.walkOnWater)
+    end
+    if type(data.swim) == "boolean" then
+        MOVE.setSwim(data.swim)
+    end
+    if type(data.antiAfk) == "boolean" then
+        PLAYER_TAB.setAntiAfk(data.antiAfk)
     end
     if type(data.noclip) == "boolean" then
         setNoclip(data.noclip)
