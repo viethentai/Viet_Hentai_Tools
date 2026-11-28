@@ -268,7 +268,6 @@ mainStroke.Parent = main
 
 local title = makeLabel(main, "Title", "Việt Hentai Tools", UDim2.fromOffset(12, 8), UDim2.fromOffset(420, 26), 18)
 
-local minimizeBtn = makeButton(main, "Minimize", "-", UDim2.fromOffset(448, 8), UDim2.fromOffset(30, 26), COLOR_MIN, 16)
 local closeBtn = makeButton(main, "Close", "X", UDim2.fromOffset(482, 8), UDim2.fromOffset(30, 26), COLOR_CLOSE)
 
 local SET = {
@@ -309,12 +308,13 @@ end
 
 -- Nhóm tab: CHARACTER và GAME, mỗi nhóm có các tab con hiển thị ở hàng dưới
 TABS.groups = {
-    CHARACTER = { "FLY", "MOVE", "TELEPORT", "PLAYER" },
-    GAME = { "AIM", "ESP", "VISUAL", "SERVER", "SYSTEM" },
+    CHARACTER = { "FLY", "MOVE", "TELEPORT", "PLAYER", "COMBAT", "COPY" },
+    GAME = { "AIM", "ESP", "VISUAL", "SERVER", "SYSTEM", "FPS" },
 }
 TABS.groupOf = {
     FLY = "CHARACTER", MOVE = "CHARACTER", TELEPORT = "CHARACTER", PLAYER = "CHARACTER",
-    AIM = "GAME", ESP = "GAME", VISUAL = "GAME", SERVER = "GAME", SYSTEM = "GAME",
+    COMBAT = "CHARACTER", COPY = "CHARACTER",
+    AIM = "GAME", ESP = "GAME", VISUAL = "GAME", SERVER = "GAME", SYSTEM = "GAME", FPS = "GAME",
 }
 TABS.sub = {
     FLY = flyTab, MOVE = moveTab, TELEPORT = teleportTab, PLAYER = playerTab,
@@ -3024,6 +3024,541 @@ PLAYER_TAB.page.Parent = main
     PLAYER_TAB.refreshPlayers()
 end)()
 
+-- ===== MODULE MỚI: COMBAT (HITBOX, ANTI-VOID, GOD MODE) / COPY / FPS =====
+local COMBAT = { hitbox = false, hitboxSize = 10, antiVoid = false, godMode = false }
+local hitboxOriginals = setmetatable({}, { __mode = "k" })
+local lastSafeCFrame = nil
+local lastVoidRescue = 0
+
+local combatTab = makeButton(main, "TabCombat", "COMBAT", UDim2.fromOffset(0, 84), UDim2.fromOffset(90, 28), COLOR_TAB_OFF, 9)
+local copyTab = makeButton(main, "TabCopy", "COPY", UDim2.fromOffset(0, 84), UDim2.fromOffset(90, 28), COLOR_TAB_OFF, 9)
+local fpsTab = makeButton(main, "TabFPS", "FPS", UDim2.fromOffset(0, 84), UDim2.fromOffset(90, 28), COLOR_TAB_OFF, 9)
+combatTab.TextColor3 = COLOR_TEXT
+copyTab.TextColor3 = COLOR_TEXT
+fpsTab.TextColor3 = COLOR_TEXT
+
+TABS.groups.CHARACTER = { "FLY", "MOVE", "TELEPORT", "PLAYER", "COMBAT", "COPY" }
+TABS.groups.GAME = { "AIM", "ESP", "VISUAL", "SERVER", "SYSTEM", "FPS" }
+TABS.groupOf.COMBAT = "CHARACTER"
+TABS.groupOf.COPY = "CHARACTER"
+TABS.groupOf.FPS = "GAME"
+TABS.sub.COMBAT = combatTab
+TABS.sub.COPY = copyTab
+TABS.sub.FPS = fpsTab
+
+-- ---------- COMBAT PAGE ----------
+local combatPage = Instance.new("Frame")
+combatPage.Name = "CombatPage"
+combatPage.Position = UDim2.fromOffset(0, 120)
+combatPage.Size = UDim2.fromOffset(520, 386)
+combatPage.BackgroundTransparency = 1
+combatPage.Visible = false
+combatPage.Parent = main
+
+local combatTitle = makeLabel(combatPage, "CombatTitle", "COMBAT & BẢO VỆ", UDim2.fromOffset(12, 8), UDim2.fromOffset(496, 20), 12)
+combatTitle.TextColor3 = COLOR_HINT
+
+local hitboxBtn = makeButton(combatPage, "ToggleHitbox", "HITBOX: OFF", UDim2.fromOffset(12, 34), UDim2.fromOffset(244, 40), COLOR_NOCLIP_OFF, 14)
+local antiVoidBtn = makeButton(combatPage, "ToggleAntiVoid", "ANTI-VOID: OFF", UDim2.fromOffset(264, 34), UDim2.fromOffset(244, 40), COLOR_NOCLIP_OFF, 14)
+local godBtn = makeButton(combatPage, "ToggleGodMode", "GOD MODE: OFF", UDim2.fromOffset(12, 84), UDim2.fromOffset(244, 40), COLOR_NOCLIP_OFF, 14)
+
+local hitboxMinus = makeButton(combatPage, "HitboxMinus", "-", UDim2.fromOffset(12, 136), UDim2.fromOffset(44, 38), COLOR_MINUS, 18)
+local hitboxSizeLabel = makeLabel(combatPage, "HitboxSize", "", UDim2.fromOffset(64, 136), UDim2.fromOffset(392, 38), 13)
+hitboxSizeLabel.BackgroundTransparency = 0
+hitboxSizeLabel.BackgroundColor3 = COLOR_LIST
+hitboxSizeLabel.TextXAlignment = Enum.TextXAlignment.Center
+makeCorner(hitboxSizeLabel, UDim.new(0, 7))
+local hitboxPlus = makeButton(combatPage, "HitboxPlus", "+", UDim2.fromOffset(464, 136), UDim2.fromOffset(44, 38), COLOR_PLUS, 18)
+
+local combatHint = makeLabel(combatPage, "CombatHint",
+    "Hitbox chỉ phóng to người chơi khác. Anti-Void đưa bạn về chỗ đứng gần nhất khi rơi xuống vực.",
+    UDim2.fromOffset(12, 186), UDim2.fromOffset(496, 36), 11)
+combatHint.Font = Enum.Font.Gotham
+combatHint.TextColor3 = COLOR_HINT
+combatHint.TextWrapped = true
+combatHint.TextXAlignment = Enum.TextXAlignment.Center
+combatHint.TextYAlignment = Enum.TextYAlignment.Top
+
+local function refreshCombatButtons()
+    local function paint(btn, label, state)
+        btn.Text = label .. ": " .. (state and "ON" or "OFF")
+        btn.BackgroundColor3 = state and COLOR_FLY_ON or COLOR_NOCLIP_OFF
+    end
+    paint(hitboxBtn, "HITBOX", COMBAT.hitbox)
+    paint(antiVoidBtn, "ANTI-VOID", COMBAT.antiVoid)
+    paint(godBtn, "GOD MODE", COMBAT.godMode)
+    hitboxSizeLabel.Text = string.format("Kích thước hitbox: %d studs", COMBAT.hitboxSize)
+end
+
+local function restoreHitboxes()
+    for root, data in pairs(hitboxOriginals) do
+        if root and root.Parent then
+            pcall(function()
+                root.Size = data.Size
+                root.Transparency = data.Transparency
+                root.CanCollide = data.CanCollide
+            end)
+        end
+        hitboxOriginals[root] = nil
+    end
+end
+
+local function updateHitboxes()
+    local size = Vector3.new(COMBAT.hitboxSize, COMBAT.hitboxSize, COMBAT.hitboxSize)
+    for _, other in ipairs(Players:GetPlayers()) do
+        if other ~= player and other.Character then
+            local root = other.Character:FindFirstChild("HumanoidRootPart")
+            if root then
+                if not hitboxOriginals[root] then
+                    hitboxOriginals[root] = {
+                        Size = root.Size,
+                        Transparency = root.Transparency,
+                        CanCollide = root.CanCollide,
+                    }
+                end
+                root.Size = size
+                root.Transparency = 0.7
+                root.CanCollide = false
+            end
+        end
+    end
+end
+
+function COMBAT.setHitbox(state)
+    COMBAT.hitbox = state == true
+    if not COMBAT.hitbox then
+        restoreHitboxes()
+    end
+    refreshCombatButtons()
+end
+
+function COMBAT.setAntiVoid(state)
+    COMBAT.antiVoid = state == true
+    refreshCombatButtons()
+end
+
+function COMBAT.setGodMode(state)
+    COMBAT.godMode = state == true
+    refreshCombatButtons()
+end
+
+function COMBAT.setHitboxSize(value)
+    COMBAT.hitboxSize = math.clamp(math.floor(value + 0.5), 2, 60)
+    refreshCombatButtons()
+end
+
+hitboxBtn.Activated:Connect(function() COMBAT.setHitbox(not COMBAT.hitbox) end)
+antiVoidBtn.Activated:Connect(function() COMBAT.setAntiVoid(not COMBAT.antiVoid) end)
+godBtn.Activated:Connect(function() COMBAT.setGodMode(not COMBAT.godMode) end)
+hitboxMinus.Activated:Connect(function() COMBAT.setHitboxSize(COMBAT.hitboxSize - 2) end)
+hitboxPlus.Activated:Connect(function() COMBAT.setHitboxSize(COMBAT.hitboxSize + 2) end)
+
+trackConnection(player.CharacterAdded:Connect(function()
+    lastSafeCFrame = nil
+end))
+
+local hitboxTimer = 0
+trackConnection(RunService.Heartbeat:Connect(function(dt)
+    if isDestroyed then
+        return
+    end
+
+    if COMBAT.hitbox then
+        hitboxTimer += dt
+        if hitboxTimer >= 0.2 then
+            hitboxTimer = 0
+            pcall(updateHitboxes)
+        end
+    end
+
+    local char = player.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+
+    if COMBAT.godMode and hum and hum.Health > 0 and hum.Health < hum.MaxHealth then
+        hum.Health = hum.MaxHealth
+    end
+
+    if not (hum and root) or FC.enabled then
+        return
+    end
+
+    if hum.FloorMaterial ~= Enum.Material.Air then
+        lastSafeCFrame = root.CFrame
+    end
+
+    if COMBAT.antiVoid and lastSafeCFrame then
+        local inVoid = root.Position.Y < workspace.FallenPartsDestroyHeight + 50
+        local fellTooFar = hum.FloorMaterial == Enum.Material.Air
+            and root.Position.Y < lastSafeCFrame.Position.Y - 150
+        if (inVoid or fellTooFar) and os.clock() - lastVoidRescue > 0.5 then
+            lastVoidRescue = os.clock()
+            pcall(function()
+                root.AssemblyLinearVelocity = Vector3.zero
+                root.CFrame = lastSafeCFrame + Vector3.new(0, 5, 0)
+            end)
+        end
+    end
+end))
+
+refreshCombatButtons()
+
+-- ---------- COPY PAGE ----------
+local copyPage = Instance.new("Frame")
+copyPage.Name = "CopyPage"
+copyPage.Position = UDim2.fromOffset(0, 120)
+copyPage.Size = UDim2.fromOffset(520, 386)
+copyPage.BackgroundTransparency = 1
+copyPage.Visible = false
+copyPage.Parent = main
+
+local copyTitle = makeLabel(copyPage, "CopyTitle", "COPY NGOẠI HÌNH & THÔNG TIN NGƯỜI CHƠI", UDim2.fromOffset(12, 8), UDim2.fromOffset(496, 20), 12)
+copyTitle.TextColor3 = COLOR_HINT
+
+local copyListFrame = Instance.new("ScrollingFrame")
+copyListFrame.Name = "CopyPlayerList"
+copyListFrame.Position = UDim2.fromOffset(12, 34)
+copyListFrame.Size = UDim2.fromOffset(496, 150)
+copyListFrame.BackgroundColor3 = COLOR_LIST
+copyListFrame.BorderSizePixel = 0
+copyListFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+copyListFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
+copyListFrame.ScrollBarThickness = 5
+copyListFrame.Parent = copyPage
+makeCorner(copyListFrame, UDim.new(0, 8))
+
+local copyLayout = Instance.new("UIListLayout")
+copyLayout.SortOrder = Enum.SortOrder.LayoutOrder
+copyLayout.Padding = UDim.new(0, 4)
+copyLayout.Parent = copyListFrame
+
+local copyPadding = Instance.new("UIPadding")
+copyPadding.PaddingTop = UDim.new(0, 5)
+copyPadding.PaddingLeft = UDim.new(0, 5)
+copyPadding.PaddingRight = UDim.new(0, 5)
+copyPadding.PaddingBottom = UDim.new(0, 5)
+copyPadding.Parent = copyListFrame
+
+local infoCard = Instance.new("Frame")
+infoCard.Name = "CopyInfoCard"
+infoCard.Position = UDim2.fromOffset(12, 192)
+infoCard.Size = UDim2.fromOffset(496, 118)
+infoCard.BackgroundColor3 = COLOR_LIST
+infoCard.BorderSizePixel = 0
+infoCard.Parent = copyPage
+makeCorner(infoCard, UDim.new(0, 8))
+
+local infoText = makeLabel(infoCard, "CopyInfoText", "Chọn một người chơi trong danh sách.", UDim2.fromOffset(12, 8), UDim2.fromOffset(472, 102), 11)
+infoText.Font = Enum.Font.Gotham
+infoText.TextWrapped = true
+infoText.TextYAlignment = Enum.TextYAlignment.Top
+
+local copyLookBtn = makeButton(copyPage, "CopyLook", "COPY NGOẠI HÌNH", UDim2.fromOffset(12, 318), UDim2.fromOffset(244, 36), COLOR_PLUS, 13)
+local resetLookBtn = makeButton(copyPage, "ResetLook", "KHÔI PHỤC CỦA TÔI", UDim2.fromOffset(264, 318), UDim2.fromOffset(244, 36), COLOR_MIN, 13)
+local copyStatus = makeLabel(copyPage, "CopyStatus", "", UDim2.fromOffset(12, 362), UDim2.fromOffset(496, 20), 10)
+copyStatus.Font = Enum.Font.Gotham
+copyStatus.TextColor3 = COLOR_HINT
+
+local selectedTarget = nil
+local originalDescription = nil
+
+local function setCopyStatus(text)
+    copyStatus.Text = text
+end
+
+local function buildInfoText(target)
+    local char = target.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local myRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+    local distance = "N/A"
+    if root and myRoot then
+        distance = string.format("%.0f studs", (root.Position - myRoot.Position).Magnitude)
+    end
+    local health = hum and string.format("%.0f / %.0f", hum.Health, hum.MaxHealth) or "N/A"
+    local team = target.Team and target.Team.Name or "Không có"
+    return string.format(
+        "Tên hiển thị: %s\nUsername: @%s\nUserId: %d\nTuổi tài khoản: %d ngày\nĐội: %s\nMáu: %s\nKhoảng cách: %s",
+        target.DisplayName, target.Name, target.UserId, target.AccountAge, team, health, distance
+    )
+end
+
+local function updateInfoCard()
+    if selectedTarget and not selectedTarget.Parent then
+        selectedTarget = nil
+        setCopyStatus("Người chơi đã rời server. Hãy chọn người khác.")
+    end
+    if selectedTarget then
+        infoText.Text = buildInfoText(selectedTarget)
+    else
+        infoText.Text = "Chọn một người chơi trong danh sách."
+    end
+end
+
+local function selectTarget(target)
+    selectedTarget = target
+    updateInfoCard()
+    setCopyStatus("Đã chọn: " .. target.DisplayName)
+end
+
+local function refreshCopyList()
+    for _, child in ipairs(copyListFrame:GetChildren()) do
+        if child:IsA("TextButton") then
+            child:Destroy()
+        end
+    end
+
+    local list = {}
+    for _, other in ipairs(Players:GetPlayers()) do
+        if other ~= player then
+            table.insert(list, other)
+        end
+    end
+    table.sort(list, function(a, b)
+        return string.lower(a.DisplayName) < string.lower(b.DisplayName)
+    end)
+
+    if #list == 0 then
+        setCopyStatus("Không có người chơi khác trong server.")
+    end
+
+    for index, other in ipairs(list) do
+        local row = makeButton(copyListFrame, "Row_" .. other.Name,
+            string.format("%s  (@%s)", other.DisplayName, other.Name),
+            UDim2.fromOffset(0, 0), UDim2.new(1, 0, 0, 30), COLOR_ROW, 11)
+        row.LayoutOrder = index
+        row.Font = Enum.Font.Gotham
+        row.TextColor3 = COLOR_TEXT
+        row.TextXAlignment = Enum.TextXAlignment.Left
+        row.Activated:Connect(function()
+            selectTarget(other)
+        end)
+    end
+
+    updateInfoCard()
+end
+
+local function getTargetDescription(target)
+    local hum = target.Character and target.Character:FindFirstChildOfClass("Humanoid")
+    if hum then
+        local ok, desc = pcall(function() return hum:GetAppliedDescription() end)
+        if ok and desc then
+            return desc
+        end
+    end
+    local ok, desc = pcall(function()
+        return Players:GetHumanoidDescriptionFromUserId(target.UserId)
+    end)
+    if ok and desc then
+        return desc
+    end
+    return nil
+end
+
+local function applyLookToSelf(desc)
+    local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+    if not hum then
+        return false, "Chưa có nhân vật."
+    end
+    return pcall(function()
+        hum:ApplyDescription(desc)
+    end)
+end
+
+copyLookBtn.Activated:Connect(function()
+    if not selectedTarget or not selectedTarget.Parent then
+        setCopyStatus("Hãy chọn một người chơi trong danh sách trước.")
+        return
+    end
+
+    local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+    if hum and not originalDescription then
+        local ok, desc = pcall(function() return hum:GetAppliedDescription() end)
+        if ok then
+            originalDescription = desc
+        end
+    end
+
+    setCopyStatus("Đang lấy ngoại hình...")
+    local desc = getTargetDescription(selectedTarget)
+    if not desc then
+        setCopyStatus("Không lấy được ngoại hình của người này.")
+        return
+    end
+
+    local ok, err = applyLookToSelf(desc)
+    if ok then
+        setCopyStatus("Đã copy ngoại hình của " .. selectedTarget.DisplayName)
+    else
+        setCopyStatus("Copy thất bại: " .. tostring(err))
+    end
+end)
+
+resetLookBtn.Activated:Connect(function()
+    setCopyStatus("Đang khôi phục ngoại hình...")
+    local desc = originalDescription
+    if not desc then
+        local ok, d = pcall(function()
+            return Players:GetHumanoidDescriptionFromUserId(player.UserId)
+        end)
+        if ok then
+            desc = d
+        end
+    end
+    if not desc then
+        setCopyStatus("Không khôi phục được ngoại hình.")
+        return
+    end
+
+    local ok, err = applyLookToSelf(desc)
+    if ok then
+        setCopyStatus("Đã khôi phục ngoại hình của bạn.")
+    else
+        setCopyStatus("Khôi phục thất bại: " .. tostring(err))
+    end
+end)
+
+trackConnection(Players.PlayerAdded:Connect(function()
+    if not isDestroyed and copyPage.Visible then
+        refreshCopyList()
+    end
+end))
+trackConnection(Players.PlayerRemoving:Connect(function()
+    if not isDestroyed and copyPage.Visible then
+        task.defer(refreshCopyList)
+    end
+end))
+
+task.spawn(function()
+    while not isDestroyed and gui.Parent do
+        if copyPage.Visible then
+            updateInfoCard()
+        end
+        task.wait(0.5)
+    end
+end)
+
+-- ---------- FPS PAGE ----------
+local fpsPage = Instance.new("Frame")
+fpsPage.Name = "FpsPage"
+fpsPage.Position = UDim2.fromOffset(0, 120)
+fpsPage.Size = UDim2.fromOffset(520, 386)
+fpsPage.BackgroundTransparency = 1
+fpsPage.Visible = false
+fpsPage.Parent = main
+
+local fpsTitle = makeLabel(fpsPage, "FpsTitle", "FPS UNLOCKER & HIỂN THỊ FPS", UDim2.fromOffset(12, 8), UDim2.fromOffset(496, 20), 12)
+fpsTitle.TextColor3 = COLOR_HINT
+
+local fpsUnlockBtn = makeButton(fpsPage, "ToggleFpsUnlock", "FPS UNLOCK: OFF", UDim2.fromOffset(12, 34), UDim2.fromOffset(244, 40), COLOR_NOCLIP_OFF, 14)
+local fpsDisplayBtn = makeButton(fpsPage, "ToggleFpsDisplay", "HIỂN THỊ FPS: OFF", UDim2.fromOffset(264, 34), UDim2.fromOffset(244, 40), COLOR_NOCLIP_OFF, 14)
+
+local fpsReadout = makeLabel(fpsPage, "FpsReadout", "FPS hiện tại: --", UDim2.fromOffset(12, 96), UDim2.fromOffset(496, 40), 22)
+fpsReadout.TextXAlignment = Enum.TextXAlignment.Center
+fpsReadout.TextColor3 = COLOR_FLY_ON
+
+local fpsStatus = makeLabel(fpsPage, "FpsStatus", "", UDim2.fromOffset(12, 150), UDim2.fromOffset(496, 60), 11)
+fpsStatus.Font = Enum.Font.Gotham
+fpsStatus.TextColor3 = COLOR_HINT
+fpsStatus.TextWrapped = true
+fpsStatus.TextXAlignment = Enum.TextXAlignment.Center
+fpsStatus.TextYAlignment = Enum.TextYAlignment.Top
+
+local fpsOverlay = Instance.new("TextLabel")
+fpsOverlay.Name = "FPSDisplay"
+fpsOverlay.AnchorPoint = Vector2.new(0.5, 0)
+fpsOverlay.Position = UDim2.new(0.5, 0, 0, 6)
+fpsOverlay.Size = UDim2.fromOffset(190, 22)
+fpsOverlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+fpsOverlay.BackgroundTransparency = 0.4
+fpsOverlay.BorderSizePixel = 0
+fpsOverlay.Font = Enum.Font.GothamBold
+fpsOverlay.TextSize = 14
+fpsOverlay.TextColor3 = Color3.fromRGB(120, 255, 170)
+fpsOverlay.Text = "FPS: --"
+fpsOverlay.Visible = false
+fpsOverlay.ZIndex = 50
+fpsOverlay.Parent = gui
+makeCorner(fpsOverlay, UDim.new(0, 6))
+
+local FPSM = {
+    unlocked = false,
+    display = false,
+    supported = type(setfpscap) == "function",
+    originalCap = 60,
+}
+do
+    if type(getfpscap) == "function" then
+        local ok, value = pcall(getfpscap)
+        if ok and type(value) == "number" and value > 0 then
+            FPSM.originalCap = value
+        end
+    end
+end
+
+local function refreshFpsButtons()
+    fpsUnlockBtn.Text = "FPS UNLOCK: " .. (FPSM.unlocked and "ON" or "OFF")
+    fpsUnlockBtn.BackgroundColor3 = FPSM.unlocked and COLOR_FLY_ON or COLOR_NOCLIP_OFF
+    fpsDisplayBtn.Text = "HIỂN THỊ FPS: " .. (FPSM.display and "ON" or "OFF")
+    fpsDisplayBtn.BackgroundColor3 = FPSM.display and COLOR_FLY_ON or COLOR_NOCLIP_OFF
+    fpsOverlay.Visible = FPSM.display
+end
+
+function FPSM.setUnlocked(state)
+    if state and not FPSM.supported then
+        FPSM.unlocked = false
+        fpsStatus.Text = "Executor này không hỗ trợ setfpscap nên không thể mở khóa FPS."
+        refreshFpsButtons()
+        return
+    end
+
+    FPSM.unlocked = state == true
+    local target = FPSM.unlocked and 999 or FPSM.originalCap
+    local ok, err = pcall(setfpscap, target)
+    if not ok then
+        FPSM.unlocked = false
+        fpsStatus.Text = "Không đổi được giới hạn FPS: " .. tostring(err)
+    elseif FPSM.unlocked then
+        fpsStatus.Text = "Đã mở khóa giới hạn FPS (999). Tắt để trả về " .. tostring(FPSM.originalCap) .. "."
+    else
+        fpsStatus.Text = "Đã trả giới hạn FPS về " .. tostring(FPSM.originalCap) .. "."
+    end
+    refreshFpsButtons()
+end
+
+function FPSM.setDisplay(state)
+    FPSM.display = state == true
+    refreshFpsButtons()
+end
+
+fpsUnlockBtn.Activated:Connect(function() FPSM.setUnlocked(not FPSM.unlocked) end)
+fpsDisplayBtn.Activated:Connect(function() FPSM.setDisplay(not FPSM.display) end)
+
+local fpsFrames, fpsElapsed = 0, 0
+trackConnection(RunService.RenderStepped:Connect(function(dt)
+    fpsFrames += 1
+    fpsElapsed += dt
+    if fpsElapsed >= 0.5 then
+        local fps = math.floor(fpsFrames / fpsElapsed + 0.5)
+        fpsFrames = 0
+        fpsElapsed = 0
+        local frameMs = fps > 0 and (1000 / fps) or 0
+        fpsOverlay.Text = string.format("FPS: %d  ·  %.1f ms", fps, frameMs)
+        fpsReadout.Text = "FPS hiện tại: " .. tostring(fps)
+    end
+end))
+
+refreshFpsButtons()
+
+local function destroyNewFeatures()
+    COMBAT.setHitbox(false)
+    COMBAT.setAntiVoid(false)
+    COMBAT.setGodMode(false)
+    if FPSM.unlocked then
+        FPSM.setUnlocked(false)
+    end
+end
+
 -- ===== TAB SYSTEM (THÔNG TIN PHIÊN, REJOIN, DESTROY SCRIPT) =====
 local SYSTEM_TAB = {}
 SYSTEM_TAB.page = Instance.new("Frame")
@@ -4516,6 +5051,9 @@ local function showTab(tabName)
     SERVER.page.Visible = tabName == "SERVER"
     SYSTEM_TAB.page.Visible = tabName == "SYSTEM"
     SET.page.Visible = tabName == "SETTING"
+    combatPage.Visible = tabName == "COMBAT"
+    copyPage.Visible = tabName == "COPY"
+    fpsPage.Visible = tabName == "FPS"
 
     local group = TABS.groupOf[tabName]
     if group ~= TABS.current then
@@ -4537,6 +5075,8 @@ local function showTab(tabName)
         PLAYER_TAB.refreshPlayers()
     elseif tabName == "SYSTEM" and SYSTEM_TAB.refreshInfo then
         SYSTEM_TAB.refreshInfo()
+    elseif tabName == "COPY" then
+        refreshCopyList()
     end
 end
 
@@ -4559,8 +5099,10 @@ espTab.Activated:Connect(function() showTab("ESP") end)
 ZM.tab.Activated:Connect(function() showTab("VISUAL") end)
 serverTab.Activated:Connect(function() showTab("SERVER") end)
 systemTab.Activated:Connect(function() showTab("SYSTEM") end)
+combatTab.Activated:Connect(function() showTab("COMBAT") end)
+copyTab.Activated:Connect(function() showTab("COPY") end)
+fpsTab.Activated:Connect(function() showTab("FPS") end)
 SET.tab.Activated:Connect(function() showTab("SETTING") end)
-minimizeBtn.Activated:Connect(minimizeWindow)
 
 trackConnection(UserInputService.InputBegan:Connect(function(input, processed)
 
@@ -4675,6 +5217,7 @@ destroyScript = function(animate)
     MOVE.stopSpeedMode(true)
     MOVE.destroy()
     PLAYER_TAB.destroy()
+    destroyNewFeatures()
     disconnectAllConnections()
 
     if animate and windowOpen then
@@ -4694,9 +5237,7 @@ destroyScript = function(animate)
     end
 end
 
-closeBtn.Activated:Connect(function()
-    destroyScript(true)
-end)
+closeBtn.Activated:Connect(minimizeWindow)
 
 trackConnection(player.CharacterAdded:Connect(function(newCharacter)
     if FC.enabled then stopFreecam(false) end
