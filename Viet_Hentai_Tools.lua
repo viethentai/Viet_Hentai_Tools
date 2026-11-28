@@ -289,9 +289,9 @@ ZM.originalMin = player.CameraMinZoomDistance
 ZM.firstPerson = false
 
 local TABS = { groupBtn = {}, sub = {} }
-TABS.groupBtn.CHARACTER = makeButton(main, "TabCharacter", "CHARACTER", UDim2.fromOffset(14, 44), UDim2.fromOffset(210, 30), COLOR_TAB_OFF, 11)
-TABS.groupBtn.GAME = makeButton(main, "TabGame", "GAME", UDim2.fromOffset(230, 44), UDim2.fromOffset(210, 30), COLOR_TAB_OFF, 11)
-SET.tab = makeButton(main, "TabSetting", "SET", UDim2.fromOffset(448, 44), UDim2.fromOffset(58, 30), COLOR_TAB_OFF, 9)
+TABS.groupBtn.CHARACTER = makeButton(main, "TabCharacter", "CHARACTER", UDim2.fromOffset(14, 44), UDim2.fromOffset(200, 30), COLOR_TAB_OFF, 11)
+TABS.groupBtn.GAME = makeButton(main, "TabGame", "GAME", UDim2.fromOffset(220, 44), UDim2.fromOffset(200, 30), COLOR_TAB_OFF, 11)
+SET.tab = makeButton(main, "TabSetting", "SETTING", UDim2.fromOffset(428, 44), UDim2.fromOffset(78, 30), COLOR_TAB_OFF, 9)
 
 local flyTab = makeButton(main, "TabFly", "FLY", UDim2.fromOffset(14, 84), UDim2.fromOffset(100, 28), COLOR_TAB_OFF, 9)
 local moveTab = makeButton(main, "TabMove", "MOVE", UDim2.fromOffset(120, 84), UDim2.fromOffset(100, 28), COLOR_TAB_OFF, 9)
@@ -301,24 +301,23 @@ local aimTab = makeButton(main, "TabAim", "AIM", UDim2.fromOffset(14, 84), UDim2
 local espTab = makeButton(main, "TabESP", "ESP", UDim2.fromOffset(110, 84), UDim2.fromOffset(90, 28), COLOR_TAB_OFF, 9)
 ZM.tab = makeButton(main, "TabVisual", "VISUAL", UDim2.fromOffset(206, 84), UDim2.fromOffset(90, 28), COLOR_TAB_OFF, 9)
 local serverTab = makeButton(main, "TabServer", "SERVER", UDim2.fromOffset(302, 84), UDim2.fromOffset(90, 28), COLOR_TAB_OFF, 9)
-local systemTab = makeButton(main, "TabSystem", "SYSTEM", UDim2.fromOffset(398, 84), UDim2.fromOffset(90, 28), COLOR_TAB_OFF, 9)
-for _, tab in ipairs({ TABS.groupBtn.CHARACTER, TABS.groupBtn.GAME, SET.tab, flyTab, moveTab, teleportTab, playerTab, aimTab, espTab, ZM.tab, serverTab, systemTab }) do
+for _, tab in ipairs({ TABS.groupBtn.CHARACTER, TABS.groupBtn.GAME, SET.tab, flyTab, moveTab, teleportTab, playerTab, aimTab, espTab, ZM.tab, serverTab }) do
     tab.TextColor3 = COLOR_TEXT
 end
 
 -- Nhóm tab: CHARACTER và GAME, mỗi nhóm có các tab con hiển thị ở hàng dưới
 TABS.groups = {
-    CHARACTER = { "FLY", "MOVE", "TELEPORT", "PLAYER", "COMBAT", "COPY" },
-    GAME = { "AIM", "ESP", "VISUAL", "SERVER", "SYSTEM", "FPS" },
+    CHARACTER = { "FLY", "MOVE", "TELEPORT", "PLAYER", "COMBAT" },
+    GAME = { "AIM", "ESP", "VISUAL", "SERVER", "FPS" },
 }
 TABS.groupOf = {
     FLY = "CHARACTER", MOVE = "CHARACTER", TELEPORT = "CHARACTER", PLAYER = "CHARACTER",
-    COMBAT = "CHARACTER", COPY = "CHARACTER",
-    AIM = "GAME", ESP = "GAME", VISUAL = "GAME", SERVER = "GAME", SYSTEM = "GAME", FPS = "GAME",
+    COMBAT = "CHARACTER",
+    AIM = "GAME", ESP = "GAME", VISUAL = "GAME", SERVER = "GAME", FPS = "GAME",
 }
 TABS.sub = {
     FLY = flyTab, MOVE = moveTab, TELEPORT = teleportTab, PLAYER = playerTab,
-    AIM = aimTab, ESP = espTab, VISUAL = ZM.tab, SERVER = serverTab, SYSTEM = systemTab,
+    AIM = aimTab, ESP = espTab, VISUAL = ZM.tab, SERVER = serverTab,
 }
 TABS.current = nil
 
@@ -3031,19 +3030,15 @@ local lastSafeCFrame = nil
 local lastVoidRescue = 0
 
 local combatTab = makeButton(main, "TabCombat", "COMBAT", UDim2.fromOffset(0, 84), UDim2.fromOffset(90, 28), COLOR_TAB_OFF, 9)
-local copyTab = makeButton(main, "TabCopy", "COPY", UDim2.fromOffset(0, 84), UDim2.fromOffset(90, 28), COLOR_TAB_OFF, 9)
 local fpsTab = makeButton(main, "TabFPS", "FPS", UDim2.fromOffset(0, 84), UDim2.fromOffset(90, 28), COLOR_TAB_OFF, 9)
 combatTab.TextColor3 = COLOR_TEXT
-copyTab.TextColor3 = COLOR_TEXT
 fpsTab.TextColor3 = COLOR_TEXT
 
-TABS.groups.CHARACTER = { "FLY", "MOVE", "TELEPORT", "PLAYER", "COMBAT", "COPY" }
-TABS.groups.GAME = { "AIM", "ESP", "VISUAL", "SERVER", "SYSTEM", "FPS" }
+TABS.groups.CHARACTER = { "FLY", "MOVE", "TELEPORT", "PLAYER", "COMBAT" }
+TABS.groups.GAME = { "AIM", "ESP", "VISUAL", "SERVER", "FPS" }
 TABS.groupOf.COMBAT = "CHARACTER"
-TABS.groupOf.COPY = "CHARACTER"
 TABS.groupOf.FPS = "GAME"
 TABS.sub.COMBAT = combatTab
-TABS.sub.COPY = copyTab
 TABS.sub.FPS = fpsTab
 
 -- ---------- COMBAT PAGE ----------
@@ -3203,241 +3198,6 @@ end))
 
 refreshCombatButtons()
 
--- ---------- COPY PAGE ----------
-local copyPage = Instance.new("Frame")
-copyPage.Name = "CopyPage"
-copyPage.Position = UDim2.fromOffset(0, 120)
-copyPage.Size = UDim2.fromOffset(520, 386)
-copyPage.BackgroundTransparency = 1
-copyPage.Visible = false
-copyPage.Parent = main
-
-local copyTitle = makeLabel(copyPage, "CopyTitle", "COPY NGOẠI HÌNH & THÔNG TIN NGƯỜI CHƠI", UDim2.fromOffset(12, 8), UDim2.fromOffset(496, 20), 12)
-copyTitle.TextColor3 = COLOR_HINT
-
-local copyListFrame = Instance.new("ScrollingFrame")
-copyListFrame.Name = "CopyPlayerList"
-copyListFrame.Position = UDim2.fromOffset(12, 34)
-copyListFrame.Size = UDim2.fromOffset(496, 150)
-copyListFrame.BackgroundColor3 = COLOR_LIST
-copyListFrame.BorderSizePixel = 0
-copyListFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
-copyListFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
-copyListFrame.ScrollBarThickness = 5
-copyListFrame.Parent = copyPage
-makeCorner(copyListFrame, UDim.new(0, 8))
-
-local copyLayout = Instance.new("UIListLayout")
-copyLayout.SortOrder = Enum.SortOrder.LayoutOrder
-copyLayout.Padding = UDim.new(0, 4)
-copyLayout.Parent = copyListFrame
-
-local copyPadding = Instance.new("UIPadding")
-copyPadding.PaddingTop = UDim.new(0, 5)
-copyPadding.PaddingLeft = UDim.new(0, 5)
-copyPadding.PaddingRight = UDim.new(0, 5)
-copyPadding.PaddingBottom = UDim.new(0, 5)
-copyPadding.Parent = copyListFrame
-
-local infoCard = Instance.new("Frame")
-infoCard.Name = "CopyInfoCard"
-infoCard.Position = UDim2.fromOffset(12, 192)
-infoCard.Size = UDim2.fromOffset(496, 118)
-infoCard.BackgroundColor3 = COLOR_LIST
-infoCard.BorderSizePixel = 0
-infoCard.Parent = copyPage
-makeCorner(infoCard, UDim.new(0, 8))
-
-local infoText = makeLabel(infoCard, "CopyInfoText", "Chọn một người chơi trong danh sách.", UDim2.fromOffset(12, 8), UDim2.fromOffset(472, 102), 11)
-infoText.Font = Enum.Font.Gotham
-infoText.TextWrapped = true
-infoText.TextYAlignment = Enum.TextYAlignment.Top
-
-local copyLookBtn = makeButton(copyPage, "CopyLook", "COPY NGOẠI HÌNH", UDim2.fromOffset(12, 318), UDim2.fromOffset(244, 36), COLOR_PLUS, 13)
-local resetLookBtn = makeButton(copyPage, "ResetLook", "KHÔI PHỤC CỦA TÔI", UDim2.fromOffset(264, 318), UDim2.fromOffset(244, 36), COLOR_MIN, 13)
-local copyStatus = makeLabel(copyPage, "CopyStatus", "", UDim2.fromOffset(12, 362), UDim2.fromOffset(496, 20), 10)
-copyStatus.Font = Enum.Font.Gotham
-copyStatus.TextColor3 = COLOR_HINT
-
-local selectedTarget = nil
-local originalDescription = nil
-
-local function setCopyStatus(text)
-    copyStatus.Text = text
-end
-
-local function buildInfoText(target)
-    local char = target.Character
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
-    local root = char and char:FindFirstChild("HumanoidRootPart")
-    local myRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-    local distance = "N/A"
-    if root and myRoot then
-        distance = string.format("%.0f studs", (root.Position - myRoot.Position).Magnitude)
-    end
-    local health = hum and string.format("%.0f / %.0f", hum.Health, hum.MaxHealth) or "N/A"
-    local team = target.Team and target.Team.Name or "Không có"
-    return string.format(
-        "Tên hiển thị: %s\nUsername: @%s\nUserId: %d\nTuổi tài khoản: %d ngày\nĐội: %s\nMáu: %s\nKhoảng cách: %s",
-        target.DisplayName, target.Name, target.UserId, target.AccountAge, team, health, distance
-    )
-end
-
-local function updateInfoCard()
-    if selectedTarget and not selectedTarget.Parent then
-        selectedTarget = nil
-        setCopyStatus("Người chơi đã rời server. Hãy chọn người khác.")
-    end
-    if selectedTarget then
-        infoText.Text = buildInfoText(selectedTarget)
-    else
-        infoText.Text = "Chọn một người chơi trong danh sách."
-    end
-end
-
-local function selectTarget(target)
-    selectedTarget = target
-    updateInfoCard()
-    setCopyStatus("Đã chọn: " .. target.DisplayName)
-end
-
-local function refreshCopyList()
-    for _, child in ipairs(copyListFrame:GetChildren()) do
-        if child:IsA("TextButton") then
-            child:Destroy()
-        end
-    end
-
-    local list = {}
-    for _, other in ipairs(Players:GetPlayers()) do
-        if other ~= player then
-            table.insert(list, other)
-        end
-    end
-    table.sort(list, function(a, b)
-        return string.lower(a.DisplayName) < string.lower(b.DisplayName)
-    end)
-
-    if #list == 0 then
-        setCopyStatus("Không có người chơi khác trong server.")
-    end
-
-    for index, other in ipairs(list) do
-        local row = makeButton(copyListFrame, "Row_" .. other.Name,
-            string.format("%s  (@%s)", other.DisplayName, other.Name),
-            UDim2.fromOffset(0, 0), UDim2.new(1, 0, 0, 30), COLOR_ROW, 11)
-        row.LayoutOrder = index
-        row.Font = Enum.Font.Gotham
-        row.TextColor3 = COLOR_TEXT
-        row.TextXAlignment = Enum.TextXAlignment.Left
-        row.Activated:Connect(function()
-            selectTarget(other)
-        end)
-    end
-
-    updateInfoCard()
-end
-
-local function getTargetDescription(target)
-    local hum = target.Character and target.Character:FindFirstChildOfClass("Humanoid")
-    if hum then
-        local ok, desc = pcall(function() return hum:GetAppliedDescription() end)
-        if ok and desc then
-            return desc
-        end
-    end
-    local ok, desc = pcall(function()
-        return Players:GetHumanoidDescriptionFromUserId(target.UserId)
-    end)
-    if ok and desc then
-        return desc
-    end
-    return nil
-end
-
-local function applyLookToSelf(desc)
-    local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-    if not hum then
-        return false, "Chưa có nhân vật."
-    end
-    return pcall(function()
-        hum:ApplyDescription(desc)
-    end)
-end
-
-copyLookBtn.Activated:Connect(function()
-    if not selectedTarget or not selectedTarget.Parent then
-        setCopyStatus("Hãy chọn một người chơi trong danh sách trước.")
-        return
-    end
-
-    local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-    if hum and not originalDescription then
-        local ok, desc = pcall(function() return hum:GetAppliedDescription() end)
-        if ok then
-            originalDescription = desc
-        end
-    end
-
-    setCopyStatus("Đang lấy ngoại hình...")
-    local desc = getTargetDescription(selectedTarget)
-    if not desc then
-        setCopyStatus("Không lấy được ngoại hình của người này.")
-        return
-    end
-
-    local ok, err = applyLookToSelf(desc)
-    if ok then
-        setCopyStatus("Đã copy ngoại hình của " .. selectedTarget.DisplayName)
-    else
-        setCopyStatus("Copy thất bại: " .. tostring(err))
-    end
-end)
-
-resetLookBtn.Activated:Connect(function()
-    setCopyStatus("Đang khôi phục ngoại hình...")
-    local desc = originalDescription
-    if not desc then
-        local ok, d = pcall(function()
-            return Players:GetHumanoidDescriptionFromUserId(player.UserId)
-        end)
-        if ok then
-            desc = d
-        end
-    end
-    if not desc then
-        setCopyStatus("Không khôi phục được ngoại hình.")
-        return
-    end
-
-    local ok, err = applyLookToSelf(desc)
-    if ok then
-        setCopyStatus("Đã khôi phục ngoại hình của bạn.")
-    else
-        setCopyStatus("Khôi phục thất bại: " .. tostring(err))
-    end
-end)
-
-trackConnection(Players.PlayerAdded:Connect(function()
-    if not isDestroyed and copyPage.Visible then
-        refreshCopyList()
-    end
-end))
-trackConnection(Players.PlayerRemoving:Connect(function()
-    if not isDestroyed and copyPage.Visible then
-        task.defer(refreshCopyList)
-    end
-end))
-
-task.spawn(function()
-    while not isDestroyed and gui.Parent do
-        if copyPage.Visible then
-            updateInfoCard()
-        end
-        task.wait(0.5)
-    end
-end)
-
 -- ---------- FPS PAGE ----------
 local fpsPage = Instance.new("Frame")
 fpsPage.Name = "FpsPage"
@@ -3558,112 +3318,6 @@ local function destroyNewFeatures()
         FPSM.setUnlocked(false)
     end
 end
-
--- ===== TAB SYSTEM (THÔNG TIN PHIÊN, REJOIN, DESTROY SCRIPT) =====
-local SYSTEM_TAB = {}
-SYSTEM_TAB.page = Instance.new("Frame")
-SYSTEM_TAB.page.Name = "SystemPage"
-SYSTEM_TAB.page.Position = UDim2.fromOffset(0, 120)
-SYSTEM_TAB.page.Size = UDim2.fromOffset(520, 386)
-SYSTEM_TAB.page.BackgroundTransparency = 1
-SYSTEM_TAB.page.Visible = false
-SYSTEM_TAB.page.Parent = main
-
-;(function()
-    local systemPage = SYSTEM_TAB.page
-
-    makeLabel(systemPage, "SystemTitle", "HỆ THỐNG & PHIÊN GAME",
-        UDim2.fromOffset(12, 10), UDim2.fromOffset(496, 22), 14)
-
-    local infoCard = Instance.new("Frame")
-    infoCard.Name = "SessionInfoCard"
-    infoCard.Position = UDim2.fromOffset(12, 38)
-    infoCard.Size = UDim2.fromOffset(496, 92)
-    infoCard.BackgroundColor3 = COLOR_LIST
-    infoCard.BorderSizePixel = 0
-    infoCard.Parent = systemPage
-    makeCorner(infoCard, UDim.new(0, 8))
-
-    local infoText = makeLabel(infoCard, "SessionInfoText", "",
-        UDim2.fromOffset(12, 8), UDim2.fromOffset(472, 76), 11)
-    infoText.Font = Enum.Font.Gotham
-    infoText.TextWrapped = true
-    infoText.TextYAlignment = Enum.TextYAlignment.Top
-
-    local function updateSessionInfo()
-        local jobIdText = (game.JobId and game.JobId ~= "") and game.JobId or "(Trống / Studio)"
-        infoText.Text = string.format("Game: %s\nPlaceId: %s\nJobId: %s",
-            tostring(gameName), tostring(game.PlaceId), jobIdText)
-    end
-    updateSessionInfo()
-
-    local copyJobBtn = makeButton(systemPage, "CopyJobId", "SAO CHÉP JOB ID",
-        UDim2.fromOffset(12, 140), UDim2.fromOffset(496, 36), COLOR_MINUS, 12)
-
-    local rejoinBtn = makeButton(systemPage, "RejoinServer", "REJOIN SERVER",
-        UDim2.fromOffset(12, 186), UDim2.fromOffset(496, 44), COLOR_FLY_OFF, 14)
-
-    local destroyBtn = makeButton(systemPage, "DestroyScript", "DESTROY SCRIPT",
-        UDim2.fromOffset(12, 240), UDim2.fromOffset(496, 44), COLOR_CLOSE, 14)
-
-    local systemStatus = makeLabel(systemPage, "SystemStatus",
-        "Rejoin: vào lại đúng server hiện tại. Destroy Script: tắt mọi chức năng và xóa UI.",
-        UDim2.fromOffset(12, 296), UDim2.fromOffset(496, 56), 10)
-    systemStatus.Font = Enum.Font.Gotham
-    systemStatus.TextColor3 = COLOR_HINT
-    systemStatus.TextWrapped = true
-
-    function SYSTEM_TAB.setStatus(msg)
-        systemStatus.Text = msg
-    end
-
-    copyJobBtn.Activated:Connect(function()
-        updateSessionInfo()
-        local clip = setclipboard or toclipboard or (Clipboard and Clipboard.set)
-        if type(clip) ~= "function" then
-            SYSTEM_TAB.setStatus("Executor không hỗ trợ copy clipboard.")
-            return
-        end
-        local job = (game.JobId and game.JobId ~= "") and game.JobId or tostring(game.PlaceId)
-        local ok, err = pcall(clip, job)
-        if ok then
-            SYSTEM_TAB.setStatus("Đã sao chép: " .. job)
-        else
-            SYSTEM_TAB.setStatus("Không thể sao chép: " .. tostring(err))
-        end
-    end)
-
-    rejoinBtn.Activated:Connect(function()
-        rejoinServer(SYSTEM_TAB.setStatus)
-    end)
-
-    local destroyArmed = false
-    local destroyToken = 0
-
-    destroyBtn.Activated:Connect(function()
-        if not destroyArmed then
-            destroyArmed = true
-            destroyToken += 1
-            local currentToken = destroyToken
-            destroyBtn.Text = "XÁC NHẬN HỦY SCRIPT? (BẤM LẠI)"
-            SYSTEM_TAB.setStatus("Bấm lại DESTROY SCRIPT trong 4 giây để xác nhận gỡ hoàn toàn script.")
-            task.delay(4, function()
-                if destroyArmed and destroyToken == currentToken and not isDestroyed then
-                    destroyArmed = false
-                    destroyBtn.Text = "DESTROY SCRIPT"
-                    SYSTEM_TAB.setStatus("Đã hủy thao tác Destroy Script.")
-                end
-            end)
-            return
-        end
-
-        if destroyScript then
-            destroyScript(true)
-        end
-    end)
-
-    SYSTEM_TAB.refreshInfo = updateSessionInfo
-end)()
 
 local function refreshToggles()
     if flying then
@@ -4827,15 +4481,18 @@ local VIS = {}
     ZM.refresh()
 end)()
 
-SET.page = Instance.new("Frame")
+SET.page = Instance.new("ScrollingFrame")
 SET.page.Name = "SettingPage"
 SET.page.Position = UDim2.fromOffset(0, 120)
 SET.page.Size = UDim2.fromOffset(520, 386)
 SET.page.BackgroundTransparency = 1
+SET.page.BorderSizePixel = 0
+SET.page.CanvasSize = UDim2.fromOffset(0, 770)
+SET.page.ScrollBarThickness = 5
 SET.page.Visible = false
 SET.page.Parent = main
 
-makeLabel(SET.page, "SettingTitle", "CÀI ĐẶT",
+makeLabel(SET.page, "SettingTitle", "CÀI ĐẶT & HỆ THỐNG",
     UDim2.fromOffset(12, 10), UDim2.fromOffset(496, 22), 15)
 
 SET.configNameBox = Instance.new("TextBox")
@@ -4903,6 +4560,112 @@ SET.statusLabel.Font = Enum.Font.Gotham
 SET.statusLabel.TextColor3 = COLOR_HINT
 SET.statusLabel.TextWrapped = true
 
+-- ===== HỆ THỐNG (CHUYỂN TỪ TAB SYSTEM SANG SETTING) =====
+local SYSTEM_TAB = {}
+SYSTEM_TAB.page = Instance.new("Frame")
+SYSTEM_TAB.page.Name = "SystemSection"
+SYSTEM_TAB.page.Position = UDim2.fromOffset(0, 392)
+SYSTEM_TAB.page.Size = UDim2.fromOffset(520, 370)
+SYSTEM_TAB.page.BackgroundTransparency = 1
+SYSTEM_TAB.page.Parent = SET.page
+
+;(function()
+    local systemPage = SYSTEM_TAB.page
+
+    makeLabel(systemPage, "SystemTitle", "HỆ THỐNG & PHIÊN GAME",
+        UDim2.fromOffset(12, 10), UDim2.fromOffset(496, 22), 14)
+
+    local infoCard = Instance.new("Frame")
+    infoCard.Name = "SessionInfoCard"
+    infoCard.Position = UDim2.fromOffset(12, 38)
+    infoCard.Size = UDim2.fromOffset(496, 92)
+    infoCard.BackgroundColor3 = COLOR_LIST
+    infoCard.BorderSizePixel = 0
+    infoCard.Parent = systemPage
+    makeCorner(infoCard, UDim.new(0, 8))
+
+    local infoText = makeLabel(infoCard, "SessionInfoText", "",
+        UDim2.fromOffset(12, 8), UDim2.fromOffset(472, 76), 11)
+    infoText.Font = Enum.Font.Gotham
+    infoText.TextWrapped = true
+    infoText.TextYAlignment = Enum.TextYAlignment.Top
+
+    local function updateSessionInfo()
+        local jobIdText = (game.JobId and game.JobId ~= "") and game.JobId or "(Trống / Studio)"
+        infoText.Text = string.format("Game: %s\nPlaceId: %s\nJobId: %s",
+            tostring(gameName), tostring(game.PlaceId), jobIdText)
+    end
+    updateSessionInfo()
+
+    local copyJobBtn = makeButton(systemPage, "CopyJobId", "SAO CHÉP JOB ID",
+        UDim2.fromOffset(12, 140), UDim2.fromOffset(496, 36), COLOR_MINUS, 12)
+
+    local rejoinBtn = makeButton(systemPage, "RejoinServer", "REJOIN SERVER",
+        UDim2.fromOffset(12, 186), UDim2.fromOffset(496, 44), COLOR_FLY_OFF, 14)
+
+    local destroyBtn = makeButton(systemPage, "DestroyScript", "DESTROY SCRIPT",
+        UDim2.fromOffset(12, 240), UDim2.fromOffset(496, 44), COLOR_CLOSE, 14)
+
+    local systemStatus = makeLabel(systemPage, "SystemStatus",
+        "Rejoin: vào lại đúng server hiện tại. Destroy Script: tắt mọi chức năng và xóa UI.",
+        UDim2.fromOffset(12, 296), UDim2.fromOffset(496, 56), 10)
+    systemStatus.Font = Enum.Font.Gotham
+    systemStatus.TextColor3 = COLOR_HINT
+    systemStatus.TextWrapped = true
+
+    function SYSTEM_TAB.setStatus(msg)
+        systemStatus.Text = msg
+    end
+
+    copyJobBtn.Activated:Connect(function()
+        updateSessionInfo()
+        local clip = setclipboard or toclipboard or (Clipboard and Clipboard.set)
+        if type(clip) ~= "function" then
+            SYSTEM_TAB.setStatus("Executor không hỗ trợ copy clipboard.")
+            return
+        end
+        local job = (game.JobId and game.JobId ~= "") and game.JobId or tostring(game.PlaceId)
+        local ok, err = pcall(clip, job)
+        if ok then
+            SYSTEM_TAB.setStatus("Đã sao chép: " .. job)
+        else
+            SYSTEM_TAB.setStatus("Không thể sao chép: " .. tostring(err))
+        end
+    end)
+
+    rejoinBtn.Activated:Connect(function()
+        rejoinServer(SYSTEM_TAB.setStatus)
+    end)
+
+    local destroyArmed = false
+    local destroyToken = 0
+
+    destroyBtn.Activated:Connect(function()
+        if not destroyArmed then
+            destroyArmed = true
+            destroyToken += 1
+            local currentToken = destroyToken
+            destroyBtn.Text = "XÁC NHẬN HỦY SCRIPT? (BẤM LẠI)"
+            SYSTEM_TAB.setStatus("Bấm lại DESTROY SCRIPT trong 4 giây để xác nhận gỡ hoàn toàn script.")
+            task.delay(4, function()
+                if destroyArmed and destroyToken == currentToken and not isDestroyed then
+                    destroyArmed = false
+                    destroyBtn.Text = "DESTROY SCRIPT"
+                    SYSTEM_TAB.setStatus("Đã hủy thao tác Destroy Script.")
+                end
+            end)
+            return
+        end
+
+        if destroyScript then
+            destroyScript(true)
+        end
+    end)
+
+    SYSTEM_TAB.refreshInfo = updateSessionInfo
+end)()
+
+
 function SET.setStatus(message)
     SET.statusLabel.Text = message
 end
@@ -4915,7 +4678,9 @@ function SET.refresh()
 end
 
 ;(function()
-    local profilesFile = "VHT_Profiles_" .. tostring(game.PlaceId) .. ".json"
+    -- Một file cấu hình dùng chung cho mọi game
+    local profilesFile = "VHT_Profiles.json"
+    local legacyProfilesFile = "VHT_Profiles_" .. tostring(game.PlaceId) .. ".json"
     local savedProfiles = {}
 
     local function persistProfiles()
@@ -5007,19 +4772,36 @@ end
             return
         end
 
-        local ok, data = pcall(function()
-            if type(fileExists) == "function" and not fileExists(profilesFile) then
-                return {}
-            end
-            return HttpService:JSONDecode(fileRead(profilesFile))
-        end)
-
-        if ok and type(data) == "table" then
-            for name, config in pairs(data) do
-                if type(name) == "string" and type(config) == "table" then
-                    savedProfiles[name] = config
+        local function readProfileFile(path)
+            local ok, data = pcall(function()
+                if type(fileExists) == "function" and not fileExists(path) then
+                    return {}
                 end
+                return HttpService:JSONDecode(fileRead(path))
+            end)
+            if ok and type(data) == "table" then
+                return data
             end
+            return {}
+        end
+
+        for name, config in pairs(readProfileFile(profilesFile)) do
+            if type(name) == "string" and type(config) == "table" then
+                savedProfiles[name] = config
+            end
+        end
+
+        -- Chuyển cấu hình cũ (lưu theo từng game) vào file chung, không ghi đè cấu hình đã có
+        local legacy = readProfileFile(legacyProfilesFile)
+        local migrated = false
+        for name, config in pairs(legacy) do
+            if type(name) == "string" and type(config) == "table" and savedProfiles[name] == nil then
+                savedProfiles[name] = config
+                migrated = true
+            end
+        end
+        if migrated then
+            persistProfiles()
         end
     end
 
@@ -5097,10 +4879,8 @@ local function showTab(tabName)
     ESP.Page.Visible = tabName == "ESP"
     ZM.page.Visible = tabName == "VISUAL"
     SERVER.page.Visible = tabName == "SERVER"
-    SYSTEM_TAB.page.Visible = tabName == "SYSTEM"
     SET.page.Visible = tabName == "SETTING"
     combatPage.Visible = tabName == "COMBAT"
-    copyPage.Visible = tabName == "COPY"
     fpsPage.Visible = tabName == "FPS"
 
     local group = TABS.groupOf[tabName]
@@ -5121,10 +4901,8 @@ local function showTab(tabName)
         SERVER.load()
     elseif tabName == "PLAYER" then
         PLAYER_TAB.refreshPlayers()
-    elseif tabName == "SYSTEM" and SYSTEM_TAB.refreshInfo then
+    elseif tabName == "SETTING" and SYSTEM_TAB.refreshInfo then
         SYSTEM_TAB.refreshInfo()
-    elseif tabName == "COPY" then
-        refreshCopyList()
     end
 end
 
@@ -5146,9 +4924,7 @@ aimTab.Activated:Connect(function() showTab("AIM") end)
 espTab.Activated:Connect(function() showTab("ESP") end)
 ZM.tab.Activated:Connect(function() showTab("VISUAL") end)
 serverTab.Activated:Connect(function() showTab("SERVER") end)
-systemTab.Activated:Connect(function() showTab("SYSTEM") end)
 combatTab.Activated:Connect(function() showTab("COMBAT") end)
-copyTab.Activated:Connect(function() showTab("COPY") end)
 fpsTab.Activated:Connect(function() showTab("FPS") end)
 SET.tab.Activated:Connect(function() showTab("SETTING") end)
 
@@ -5304,8 +5080,15 @@ end))
 function SET.build()
     return {
         esp = ESP.Enabled,
+        espBoxes = ESP.Boxes,
         espSkeleton = ESP.Skeleton,
+        espNames = ESP.Names,
+        espDistance = ESP.Distance,
+        espHealth = ESP.Health,
+        espTracers = ESP.Tracers,
+        espTeamCheck = ESP.TeamCheck,
         espOcclusion = ESP.OcclusionCheck,
+        espMaxDistance = ESP.MaxDistance,
         fullbright = VIS.Fullbright,
         noFog = VIS.NoFog,
         noclip = noclip,
@@ -5338,6 +5121,15 @@ function SET.build()
         aimShowCircle = Aim.ShowCircle,
         aimActivateMode = Aim.ActivateMode,
         aimToggleKey = Aim.ToggleKey.Name,
+        flySpeedLevel = speedLevel,
+        combatHitbox = COMBAT.hitbox,
+        combatHitboxSize = COMBAT.hitboxSize,
+        combatAntiVoid = COMBAT.antiVoid,
+        combatGodMode = COMBAT.godMode,
+        fpsUnlock = FPSM.unlocked,
+        fpsDisplay = FPSM.display,
+        serverMaxDisplay = maxDisplay,
+        serverSortAscending = sortAscending,
     }
 end
 
@@ -5386,13 +5178,62 @@ function SET.applyConfig(data)
     if type(data.esp) == "boolean" then
         ESP.setEnabled(data.esp)
     end
+    if type(data.espBoxes) == "boolean" then
+        ESP.Boxes = data.espBoxes
+    end
     if type(data.espSkeleton) == "boolean" then
         ESP.Skeleton = data.espSkeleton
+    end
+    if type(data.espNames) == "boolean" then
+        ESP.Names = data.espNames
+    end
+    if type(data.espDistance) == "boolean" then
+        ESP.Distance = data.espDistance
+    end
+    if type(data.espHealth) == "boolean" then
+        ESP.Health = data.espHealth
+    end
+    if type(data.espTracers) == "boolean" then
+        ESP.Tracers = data.espTracers
+    end
+    if type(data.espTeamCheck) == "boolean" then
+        ESP.TeamCheck = data.espTeamCheck
     end
     if type(data.espOcclusion) == "boolean" then
         ESP.OcclusionCheck = data.espOcclusion
     end
+    if type(data.espMaxDistance) == "number" then
+        ESP.MaxDistance = math.clamp(data.espMaxDistance, 50, 5000)
+    end
     ESP.refreshButtons()
+    if type(data.flySpeedLevel) == "number" then
+        setSpeed(data.flySpeedLevel)
+    end
+    if type(data.combatHitboxSize) == "number" then
+        COMBAT.setHitboxSize(data.combatHitboxSize)
+    end
+    if type(data.combatHitbox) == "boolean" then
+        COMBAT.setHitbox(data.combatHitbox)
+    end
+    if type(data.combatAntiVoid) == "boolean" then
+        COMBAT.setAntiVoid(data.combatAntiVoid)
+    end
+    if type(data.combatGodMode) == "boolean" then
+        COMBAT.setGodMode(data.combatGodMode)
+    end
+    if type(data.fpsDisplay) == "boolean" then
+        FPSM.setDisplay(data.fpsDisplay)
+    end
+    if type(data.fpsUnlock) == "boolean" then
+        FPSM.setUnlocked(data.fpsUnlock)
+    end
+    if type(data.serverMaxDisplay) == "number" then
+        setMaxDisplay(data.serverMaxDisplay)
+    end
+    if type(data.serverSortAscending) == "boolean" then
+        sortAscending = data.serverSortAscending
+        updateSortButton()
+    end
     Aim.applyConfig(data)
     VIS.applyConfig(data)
 
