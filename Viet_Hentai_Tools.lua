@@ -258,6 +258,7 @@ main.BorderSizePixel = 0
 main.Active = true
 main.Draggable = true
 main.ClipsDescendants = true
+main.Visible = false
 main.Parent = gui
 makeCorner(main, UDim.new(0, 10))
 
@@ -367,7 +368,10 @@ hint.TextXAlignment = Enum.TextXAlignment.Center
 
 local bubble = Instance.new("TextButton")
 bubble.Name = "Bubble"
-bubble.Position = UDim2.fromOffset(10, 200)
+do
+    local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+    bubble.Position = UDim2.fromOffset(math.floor((viewport.X - BUBBLE_SIZE.X.Offset) / 2), 8)
+end
 bubble.Size = BUBBLE_SIZE
 bubble.BackgroundColor3 = COLOR_STROKE
 bubble.BorderSizePixel = 0
@@ -377,20 +381,51 @@ bubble.Text = "VH"
 bubble.TextColor3 = COLOR_DARK_TEXT
 bubble.TextSize = 16
 bubble.ClipsDescendants = true
-bubble.Visible = false
+bubble.Visible = true
 bubble.Parent = gui
 makeCorner(bubble, UDim.new(0.5, 0))
 
-bubble.Text = "🐱"
+bubble.Text = ""
 bubble.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 bubble.BackgroundTransparency = 0
-bubble.TextSize = 24
+
+local bubbleIcon = Instance.new("ImageLabel")
+bubbleIcon.Name = "BubbleIcon"
+bubbleIcon.Size = UDim2.fromScale(1, 1)
+bubbleIcon.BackgroundTransparency = 1
+local BUBBLE_ICON_ID = "97762580444093"
+bubbleIcon.Image = "rbxassetid://" .. BUBBLE_ICON_ID
+bubbleIcon.ScaleType = Enum.ScaleType.Fit
+bubbleIcon.Parent = bubble
+
+-- Thử lần lượt nhiều định dạng link ảnh; nếu đều không tải được thì hiện emoji dự phòng
+task.spawn(function()
+    local formats = {
+        "rbxassetid://" .. BUBBLE_ICON_ID,
+        "https://www.roblox.com/asset/?id=" .. BUBBLE_ICON_ID,
+        "http://www.roblox.com/asset/?id=" .. BUBBLE_ICON_ID,
+    }
+    for _, link in ipairs(formats) do
+        bubbleIcon.Image = link
+        local waited = 0
+        while waited < 2 and not bubbleIcon.IsLoaded do
+            task.wait(0.2)
+            waited += 0.2
+        end
+        if bubbleIcon.IsLoaded then
+            return
+        end
+    end
+    bubbleIcon.Visible = false
+    bubble.Text = "🐱"
+    bubble.TextSize = 24
+end)
 
 local function centeredWindowPosition()
     return UDim2.new(0.5, -WINDOW_SIZE.X.Offset / 2, 0.5, -WINDOW_SIZE.Y.Offset / 2)
 end
 
-local windowOpen = true
+local windowOpen = false
 local windowBusy = false
 local openPosition = centeredWindowPosition()
 
@@ -5346,6 +5381,157 @@ trackConnection(player.CharacterAdded:Connect(function(newCharacter)
     MOVE.onSpeedCharacterAdded(newCharacter)
 end))
 
+-- ===== THEME =====
+local THEMES = {
+    {
+        name = "Mặc định",
+        bg = Color3.fromRGB(28, 32, 42), list = Color3.fromRGB(40, 45, 56), row = Color3.fromRGB(50, 56, 70),
+        stroke = Color3.fromRGB(80, 190, 170), text = Color3.fromRGB(240, 245, 250), hint = Color3.fromRGB(150, 160, 175),
+        tabOff = Color3.fromRGB(70, 76, 92), tabOn = Color3.fromRGB(110, 150, 255),
+        current = Color3.fromRGB(90, 96, 110),
+        on = Color3.fromRGB(100, 235, 150), plus = Color3.fromRGB(120, 235, 170),
+        minus = Color3.fromRGB(120, 190, 245), warn = Color3.fromRGB(255, 205, 85),
+        close = Color3.fromRGB(245, 100, 100), off = Color3.fromRGB(150, 155, 165),
+        input = Color3.fromRGB(245, 245, 245), inputText = Color3.fromRGB(25, 30, 35),
+        join = Color3.fromRGB(85, 85, 255), noclipOn = Color3.fromRGB(90, 200, 255),
+    },
+    {
+        name = "Tím đêm",
+        bg = Color3.fromRGB(30, 22, 44), list = Color3.fromRGB(42, 32, 60), row = Color3.fromRGB(56, 44, 78),
+        stroke = Color3.fromRGB(170, 110, 255), text = Color3.fromRGB(240, 235, 250), hint = Color3.fromRGB(170, 155, 190),
+        tabOff = Color3.fromRGB(75, 62, 98), tabOn = Color3.fromRGB(150, 100, 240),
+        current = Color3.fromRGB(88, 70, 118),
+        on = Color3.fromRGB(175, 125, 255), plus = Color3.fromRGB(195, 160, 255),
+        minus = Color3.fromRGB(150, 130, 240), warn = Color3.fromRGB(255, 190, 120),
+        close = Color3.fromRGB(255, 110, 150), off = Color3.fromRGB(120, 110, 140),
+        input = Color3.fromRGB(50, 40, 70), inputText = Color3.fromRGB(240, 235, 250),
+        join = Color3.fromRGB(120, 100, 255), noclipOn = Color3.fromRGB(175, 125, 255),
+    },
+    {
+        name = "Đỏ rượu",
+        bg = Color3.fromRGB(34, 22, 26), list = Color3.fromRGB(48, 30, 36), row = Color3.fromRGB(62, 40, 48),
+        stroke = Color3.fromRGB(230, 90, 110), text = Color3.fromRGB(250, 238, 240), hint = Color3.fromRGB(185, 160, 165),
+        tabOff = Color3.fromRGB(84, 58, 66), tabOn = Color3.fromRGB(200, 70, 95),
+        current = Color3.fromRGB(100, 66, 76),
+        on = Color3.fromRGB(235, 105, 125), plus = Color3.fromRGB(245, 140, 155),
+        minus = Color3.fromRGB(240, 130, 100), warn = Color3.fromRGB(255, 200, 110),
+        close = Color3.fromRGB(255, 80, 100), off = Color3.fromRGB(130, 115, 120),
+        input = Color3.fromRGB(64, 40, 48), inputText = Color3.fromRGB(250, 238, 240),
+        join = Color3.fromRGB(200, 70, 95), noclipOn = Color3.fromRGB(235, 105, 125),
+    },
+    {
+        name = "Xanh biển",
+        bg = Color3.fromRGB(16, 28, 44), list = Color3.fromRGB(24, 40, 60), row = Color3.fromRGB(32, 52, 76),
+        stroke = Color3.fromRGB(90, 200, 255), text = Color3.fromRGB(235, 245, 255), hint = Color3.fromRGB(150, 175, 195),
+        tabOff = Color3.fromRGB(50, 70, 95), tabOn = Color3.fromRGB(60, 130, 220),
+        current = Color3.fromRGB(50, 74, 102),
+        on = Color3.fromRGB(90, 195, 255), plus = Color3.fromRGB(125, 210, 255),
+        minus = Color3.fromRGB(80, 170, 240), warn = Color3.fromRGB(255, 215, 100),
+        close = Color3.fromRGB(255, 110, 110), off = Color3.fromRGB(120, 140, 160),
+        input = Color3.fromRGB(30, 50, 72), inputText = Color3.fromRGB(235, 245, 255),
+        join = Color3.fromRGB(60, 130, 220), noclipOn = Color3.fromRGB(90, 195, 255),
+    },
+    {
+        name = "Sáng",
+        bg = Color3.fromRGB(240, 242, 246), list = Color3.fromRGB(225, 229, 236), row = Color3.fromRGB(210, 215, 225),
+        stroke = Color3.fromRGB(60, 130, 200), text = Color3.fromRGB(25, 30, 40), hint = Color3.fromRGB(90, 100, 115),
+        tabOff = Color3.fromRGB(190, 196, 208), tabOn = Color3.fromRGB(70, 120, 230),
+        current = Color3.fromRGB(200, 206, 218),
+        on = Color3.fromRGB(60, 120, 230), plus = Color3.fromRGB(80, 140, 235),
+        minus = Color3.fromRGB(50, 110, 200), warn = Color3.fromRGB(230, 160, 40),
+        close = Color3.fromRGB(220, 60, 60), off = Color3.fromRGB(150, 155, 165),
+        input = Color3.fromRGB(245, 245, 245), inputText = Color3.fromRGB(25, 30, 35),
+        join = Color3.fromRGB(70, 120, 230), noclipOn = Color3.fromRGB(60, 120, 230),
+    },
+}
+
+local currentThemeIndex = 1
+local activePalette = THEMES[1]
+
+local function applyThemePalette(theme)
+    local old = {
+        bg = COLOR_BG, list = COLOR_LIST, row = COLOR_ROW, stroke = COLOR_STROKE,
+        text = COLOR_TEXT, hint = COLOR_HINT, tabOff = COLOR_TAB_OFF, tabOn = COLOR_TAB_ON,
+        current = COLOR_CURRENT, on = COLOR_FLY_ON, plus = COLOR_PLUS, minus = COLOR_MINUS,
+        warn = COLOR_MIN, close = COLOR_CLOSE, off = COLOR_NOCLIP_OFF,
+        input = activePalette.input, inputText = activePalette.inputText,
+        join = COLOR_JOIN, noclipOn = COLOR_NOCLIP_ON,
+    }
+
+    COLOR_BG = theme.bg
+    COLOR_LIST = theme.list
+    COLOR_ROW = theme.row
+    COLOR_STROKE = theme.stroke
+    COLOR_TEXT = theme.text
+    COLOR_HINT = theme.hint
+    COLOR_TAB_OFF = theme.tabOff
+    COLOR_TAB_ON = theme.tabOn
+    COLOR_CURRENT = theme.current
+    COLOR_FLY_ON = theme.on
+    COLOR_PLUS = theme.plus
+    COLOR_MINUS = theme.minus
+    COLOR_MIN = theme.warn
+    COLOR_FLY_OFF = theme.warn
+    COLOR_CLOSE = theme.close
+    COLOR_NOCLIP_OFF = theme.off
+    COLOR_JOIN = theme.join
+    COLOR_NOCLIP_ON = theme.noclipOn
+    activePalette = theme
+
+    local function mapBackground(c)
+        if c == old.bg then return theme.bg end
+        if c == old.list then return theme.list end
+        if c == old.row then return theme.row end
+        if c == old.current then return theme.current end
+        if c == old.tabOff then return theme.tabOff end
+        if c == old.tabOn then return theme.tabOn end
+        if c == old.on then return theme.on end
+        if c == old.plus then return theme.plus end
+        if c == old.minus then return theme.minus end
+        if c == old.warn then return theme.warn end
+        if c == old.close then return theme.close end
+        if c == old.off then return theme.off end
+        if c == old.input then return theme.input end
+        if c == old.join then return theme.join end
+        if c == old.noclipOn then return theme.noclipOn end
+        return nil
+    end
+
+    for _, inst in ipairs(gui:GetDescendants()) do
+        if inst:IsA("GuiObject") and inst.BackgroundTransparency < 1 then
+            local newColor = mapBackground(inst.BackgroundColor3)
+            if newColor then
+                inst.BackgroundColor3 = newColor
+            end
+        end
+        if (inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox")) then
+            if inst.TextColor3 == old.text then
+                inst.TextColor3 = theme.text
+            elseif inst.TextColor3 == old.hint then
+                inst.TextColor3 = theme.hint
+            elseif inst.TextColor3 == old.inputText then
+                inst.TextColor3 = theme.inputText
+            end
+        end
+        if inst:IsA("UIStroke") and inst.Color == old.stroke then
+            inst.Color = theme.stroke
+        end
+    end
+end
+
+local function setTheme(index)
+    currentThemeIndex = index
+    local theme = THEMES[index]
+    applyThemePalette(theme)
+    SET.themeBtn.Text = "ĐỔI THEME: " .. theme.name:upper()
+end
+
+SET.themeBtn.Activated:Connect(function()
+    local nextIndex = currentThemeIndex % #THEMES + 1
+    setTheme(nextIndex)
+    SET.setStatus("Đã đổi theme: " .. THEMES[nextIndex].name)
+end)
+
 function SET.build()
     return {
         esp = ESP.Enabled,
@@ -5391,6 +5577,7 @@ function SET.build()
         aimActivateMode = Aim.ActivateMode,
         aimToggleKey = Aim.ToggleKey.Name,
         flySpeedLevel = speedLevel,
+        theme = THEMES[currentThemeIndex].name,
         combatHitbox = COMBAT.hitbox,
         combatHitboxSize = COMBAT.hitboxSize,
         combatAntiVoid = COMBAT.antiVoid,
@@ -5475,6 +5662,14 @@ function SET.applyConfig(data)
         ESP.MaxDistance = math.clamp(data.espMaxDistance, 50, 5000)
     end
     ESP.refreshButtons()
+    if type(data.theme) == "string" then
+        for index, theme in ipairs(THEMES) do
+            if theme.name == data.theme then
+                setTheme(index)
+                break
+            end
+        end
+    end
     if type(data.flySpeedLevel) == "number" then
         setSpeed(data.flySpeedLevel)
     end
@@ -5558,9 +5753,6 @@ SET.windowKeyBtn.Activated:Connect(function()
     SET.setStatus("Nhấn phím mới để mở/đóng popup (ESC để hủy).")
 end)
 
-SET.themeBtn.Activated:Connect(function()
-    SET.setStatus("Chưa có theme nào. Theme sẽ được thêm sau.")
-end)
 
 SET.saveBtn.Activated:Connect(SET.saveProfile)
 
