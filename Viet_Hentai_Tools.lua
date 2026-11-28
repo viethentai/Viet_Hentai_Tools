@@ -42,7 +42,7 @@ local MAX_DISPLAY = 100
 local DEFAULT_DISPLAY = 20
 local PROMPT_SEARCH_RADIUS = 32
 
-local WINDOW_SIZE = UDim2.fromOffset(520, 470)
+local WINDOW_SIZE = UDim2.fromOffset(520, 506)
 local BUBBLE_SIZE = UDim2.fromOffset(52, 52)
 local TWEEN_MINIMIZE = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
 local TWEEN_RESTORE = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -256,21 +256,40 @@ ZM.originalMax = player.CameraMaxZoomDistance
 ZM.originalMin = player.CameraMinZoomDistance
 ZM.firstPerson = false
 
-local flyTab = makeButton(main, "TabFly", "FLY", UDim2.fromOffset(14, 44), UDim2.fromOffset(58, 30), COLOR_TAB_OFF, 9)
-local speedTab = makeButton(main, "TabSpeed", "SPEED", UDim2.fromOffset(76, 44), UDim2.fromOffset(58, 30), COLOR_TAB_OFF, 9)
-local teleportTab = makeButton(main, "TabTeleport", "TELEPORT", UDim2.fromOffset(138, 44), UDim2.fromOffset(58, 30), COLOR_TAB_OFF, 9)
-local aimTab = makeButton(main, "TabAim", "AIM", UDim2.fromOffset(200, 44), UDim2.fromOffset(58, 30), COLOR_TAB_OFF, 9)
-local espTab = makeButton(main, "TabESP", "ESP", UDim2.fromOffset(262, 44), UDim2.fromOffset(58, 30), COLOR_TAB_OFF, 9)
-ZM.tab = makeButton(main, "TabVisual", "VISUAL", UDim2.fromOffset(324, 44), UDim2.fromOffset(58, 30), COLOR_TAB_OFF, 9)
-local serverTab = makeButton(main, "TabServer", "SERVER", UDim2.fromOffset(386, 44), UDim2.fromOffset(58, 30), COLOR_TAB_OFF, 9)
+local TABS = { groupBtn = {}, sub = {} }
+TABS.groupBtn.CHARACTER = makeButton(main, "TabCharacter", "CHARACTER", UDim2.fromOffset(14, 44), UDim2.fromOffset(210, 30), COLOR_TAB_OFF, 11)
+TABS.groupBtn.GAME = makeButton(main, "TabGame", "GAME", UDim2.fromOffset(230, 44), UDim2.fromOffset(210, 30), COLOR_TAB_OFF, 11)
 SET.tab = makeButton(main, "TabSetting", "SET", UDim2.fromOffset(448, 44), UDim2.fromOffset(58, 30), COLOR_TAB_OFF, 9)
-for _, tab in ipairs({ flyTab, speedTab, teleportTab, aimTab, espTab, ZM.tab, serverTab, SET.tab }) do
+
+local flyTab = makeButton(main, "TabFly", "FLY", UDim2.fromOffset(14, 84), UDim2.fromOffset(100, 28), COLOR_TAB_OFF, 9)
+local speedTab = makeButton(main, "TabSpeed", "SPEED", UDim2.fromOffset(120, 84), UDim2.fromOffset(100, 28), COLOR_TAB_OFF, 9)
+local teleportTab = makeButton(main, "TabTeleport", "TELEPORT", UDim2.fromOffset(226, 84), UDim2.fromOffset(100, 28), COLOR_TAB_OFF, 9)
+local aimTab = makeButton(main, "TabAim", "AIM", UDim2.fromOffset(14, 84), UDim2.fromOffset(100, 28), COLOR_TAB_OFF, 9)
+local espTab = makeButton(main, "TabESP", "ESP", UDim2.fromOffset(120, 84), UDim2.fromOffset(100, 28), COLOR_TAB_OFF, 9)
+ZM.tab = makeButton(main, "TabVisual", "VISUAL", UDim2.fromOffset(226, 84), UDim2.fromOffset(100, 28), COLOR_TAB_OFF, 9)
+local serverTab = makeButton(main, "TabServer", "SERVER", UDim2.fromOffset(332, 84), UDim2.fromOffset(100, 28), COLOR_TAB_OFF, 9)
+for _, tab in ipairs({ TABS.groupBtn.CHARACTER, TABS.groupBtn.GAME, SET.tab, flyTab, speedTab, teleportTab, aimTab, espTab, ZM.tab, serverTab }) do
     tab.TextColor3 = COLOR_TEXT
 end
 
+-- Nhóm tab: CHARACTER và GAME, mỗi nhóm có các tab con hiển thị ở hàng dưới
+TABS.groups = {
+    CHARACTER = { "FLY", "SPEED", "TELEPORT" },
+    GAME = { "AIM", "ESP", "VISUAL", "SERVER" },
+}
+TABS.groupOf = {
+    FLY = "CHARACTER", SPEED = "CHARACTER", TELEPORT = "CHARACTER",
+    AIM = "GAME", ESP = "GAME", VISUAL = "GAME", SERVER = "GAME",
+}
+TABS.sub = {
+    FLY = flyTab, SPEED = speedTab, TELEPORT = teleportTab,
+    AIM = aimTab, ESP = espTab, VISUAL = ZM.tab, SERVER = serverTab,
+}
+TABS.current = nil
+
 local flyPage = Instance.new("Frame")
 flyPage.Name = "FlyPage"
-flyPage.Position = UDim2.fromOffset(0, 84)
+flyPage.Position = UDim2.fromOffset(0, 120)
 flyPage.Size = UDim2.fromOffset(520, 386)
 flyPage.BackgroundTransparency = 1
 flyPage.Parent = main
@@ -314,7 +333,7 @@ hint.TextXAlignment = Enum.TextXAlignment.Center
 
 local serverPage = Instance.new("Frame")
 serverPage.Name = "ServerPage"
-serverPage.Position = UDim2.fromOffset(0, 84)
+serverPage.Position = UDim2.fromOffset(0, 120)
 serverPage.Size = UDim2.fromOffset(520, 386)
 serverPage.BackgroundTransparency = 1
 serverPage.Visible = false
@@ -797,7 +816,7 @@ Players.PlayerRemoving:Connect(removeESP)
 
 local espPage = Instance.new("Frame")
 espPage.Name = "ESPPage"
-espPage.Position = UDim2.fromOffset(0, 84)
+espPage.Position = UDim2.fromOffset(0, 120)
 espPage.Size = UDim2.fromOffset(520, 386)
 espPage.BackgroundTransparency = 1
 espPage.Visible = false
@@ -952,7 +971,7 @@ do
     end
 
     local espAimNote = makeLabel(espPage, "AimMovedNote",
-        "Aim Assist đã chuyển sang tab AIM ở thanh tab phía trên.",
+        "Aim Assist đã chuyển sang mục AIM trong nhóm GAME.",
         UDim2.fromOffset(12, 268), UDim2.fromOffset(496, 20), 10)
     espAimNote.Font = Enum.Font.Gotham
     espAimNote.TextColor3 = COLOR_HINT
@@ -960,7 +979,7 @@ do
 
     local aimPage = Instance.new("Frame")
     aimPage.Name = "AimPage"
-    aimPage.Position = UDim2.fromOffset(0, 84)
+    aimPage.Position = UDim2.fromOffset(0, 120)
     aimPage.Size = UDim2.fromOffset(520, 386)
     aimPage.BackgroundTransparency = 1
     aimPage.Visible = false
@@ -1708,7 +1727,7 @@ end
 
 local teleportPage = Instance.new("Frame")
 teleportPage.Name = "TeleportPage"
-teleportPage.Position = UDim2.fromOffset(0, 84)
+teleportPage.Position = UDim2.fromOffset(0, 120)
 teleportPage.Size = UDim2.fromOffset(520, 386)
 teleportPage.BackgroundTransparency = 1
 teleportPage.Visible = false
@@ -1963,7 +1982,7 @@ renderSavedPoints()
 
 local speedPage = Instance.new("Frame")
 speedPage.Name = "SpeedPage"
-speedPage.Position = UDim2.fromOffset(0, 84)
+speedPage.Position = UDim2.fromOffset(0, 120)
 speedPage.Size = UDim2.fromOffset(520, 386)
 speedPage.BackgroundTransparency = 1
 speedPage.Visible = false
@@ -2888,7 +2907,7 @@ do
 
     ZM.page = Instance.new("Frame")
     ZM.page.Name = "VisualPage"
-    ZM.page.Position = UDim2.fromOffset(0, 84)
+    ZM.page.Position = UDim2.fromOffset(0, 120)
     ZM.page.Size = UDim2.fromOffset(520, 386)
     ZM.page.BackgroundTransparency = 1
     ZM.page.Visible = false
@@ -3159,7 +3178,7 @@ end
 
 SET.page = Instance.new("Frame")
 SET.page.Name = "SettingPage"
-SET.page.Position = UDim2.fromOffset(0, 84)
+SET.page.Position = UDim2.fromOffset(0, 120)
 SET.page.Size = UDim2.fromOffset(520, 386)
 SET.page.BackgroundTransparency = 1
 SET.page.Visible = false
@@ -3400,6 +3419,24 @@ do
 
     SET.reloadProfiles()
 end
+function TABS.layout(groupName)
+    local list = groupName and TABS.groups[groupName] or {}
+    for _, btn in pairs(TABS.sub) do
+        btn.Visible = false
+    end
+    local n = #list
+    if n == 0 then
+        return
+    end
+    local width = math.floor((492 - (n - 1) * 6) / n)
+    for i, key in ipairs(list) do
+        local btn = TABS.sub[key]
+        btn.Visible = true
+        btn.Size = UDim2.fromOffset(width, 28)
+        btn.Position = UDim2.fromOffset(14 + (i - 1) * (width + 6), 84)
+    end
+end
+
 local function showTab(tabName)
     flyPage.Visible = tabName == "FLY"
     speedPage.Visible = tabName == "SPEED"
@@ -3410,13 +3447,18 @@ local function showTab(tabName)
     serverPage.Visible = tabName == "SERVER"
     SET.page.Visible = tabName == "SETTING"
 
-    flyTab.BackgroundColor3 = tabName == "FLY" and COLOR_TAB_ON or COLOR_TAB_OFF
-    speedTab.BackgroundColor3 = tabName == "SPEED" and COLOR_TAB_ON or COLOR_TAB_OFF
-    teleportTab.BackgroundColor3 = tabName == "TELEPORT" and COLOR_TAB_ON or COLOR_TAB_OFF
-    aimTab.BackgroundColor3 = tabName == "AIM" and COLOR_TAB_ON or COLOR_TAB_OFF
-    espTab.BackgroundColor3 = tabName == "ESP" and COLOR_TAB_ON or COLOR_TAB_OFF
-    ZM.tab.BackgroundColor3 = tabName == "VISUAL" and COLOR_TAB_ON or COLOR_TAB_OFF
-    serverTab.BackgroundColor3 = tabName == "SERVER" and COLOR_TAB_ON or COLOR_TAB_OFF
+    local group = TABS.groupOf[tabName]
+    if group ~= TABS.current then
+        TABS.current = group
+        TABS.layout(group)
+    end
+
+    for key, btn in pairs(TABS.sub) do
+        btn.BackgroundColor3 = key == tabName and COLOR_TAB_ON or COLOR_TAB_OFF
+    end
+    for name, btn in pairs(TABS.groupBtn) do
+        btn.BackgroundColor3 = name == group and COLOR_TAB_ON or COLOR_TAB_OFF
+    end
     SET.tab.BackgroundColor3 = tabName == "SETTING" and COLOR_TAB_ON or COLOR_TAB_OFF
 
     if tabName == "SERVER" and not serverLoaded then
@@ -3429,6 +3471,12 @@ showTab("FLY")
 
 toggle.Activated:Connect(toggleFlight)
 noclipButton.Activated:Connect(toggleNoclip)
+TABS.groupBtn.CHARACTER.Activated:Connect(function()
+    if TABS.current ~= "CHARACTER" then showTab(TABS.groups.CHARACTER[1]) end
+end)
+TABS.groupBtn.GAME.Activated:Connect(function()
+    if TABS.current ~= "GAME" then showTab(TABS.groups.GAME[1]) end
+end)
 flyTab.Activated:Connect(function() showTab("FLY") end)
 speedTab.Activated:Connect(function() showTab("SPEED") end)
 teleportTab.Activated:Connect(function() showTab("TELEPORT") end)
