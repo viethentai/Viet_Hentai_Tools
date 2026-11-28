@@ -81,13 +81,7 @@ local renderConnection
 local noclipConnection
 local noclipChanged = {}
 
-local serverLoaded = false
-local serverLoading = false
 local gameName = "Unknown"
-
-local maxDisplay = DEFAULT_DISPLAY
-local sortAscending = true
-local cachedServers = {}
 
 local isDestroyed = false
 local globalConnections = {}
@@ -372,66 +366,6 @@ hint.Font = Enum.Font.Gotham
 hint.TextColor3 = COLOR_HINT
 hint.TextXAlignment = Enum.TextXAlignment.Center
 
-local serverPage = Instance.new("Frame")
-serverPage.Name = "ServerPage"
-serverPage.Position = UDim2.fromOffset(0, 120)
-serverPage.Size = UDim2.fromOffset(520, 386)
-serverPage.BackgroundTransparency = 1
-serverPage.Visible = false
-serverPage.Parent = main
-
-local serverStatus = makeLabel(serverPage, "Status", "Chưa tải",
-    UDim2.fromOffset(12, 6), UDim2.fromOffset(252, 26), 12)
-serverStatus.Font = Enum.Font.Gotham
-
-local rejoinQuickBtn = makeButton(serverPage, "RejoinQuick", "REJOIN",
-    UDim2.fromOffset(272, 6), UDim2.fromOffset(96, 26), COLOR_FLY_OFF, 12)
-
-local refreshBtn = makeButton(serverPage, "Refresh", "LÀM MỚI",
-    UDim2.fromOffset(376, 6), UDim2.fromOffset(132, 26), COLOR_PLUS, 12)
-
-local maxBox = Instance.new("TextBox")
-maxBox.Name = "MaxBox"
-maxBox.Position = UDim2.fromOffset(12, 40)
-maxBox.Size = UDim2.fromOffset(170, 28)
-maxBox.BackgroundColor3 = Color3.fromRGB(245, 245, 245)
-maxBox.BorderSizePixel = 0
-maxBox.Font = Enum.Font.GothamBold
-maxBox.Text = tostring(maxDisplay)
-maxBox.TextColor3 = Color3.fromRGB(25, 30, 35)
-maxBox.TextSize = 13
-maxBox.ClearTextOnFocus = false
-maxBox.PlaceholderText = "Số server hiển thị (1-100)"
-maxBox.Parent = serverPage
-makeCorner(maxBox, UDim.new(0, 7))
-
-local sortBtn = makeButton(serverPage, "Sort", "SẮP XẾP: ÍT → NHIỀU",
-    UDim2.fromOffset(192, 40), UDim2.fromOffset(316, 28), COLOR_MINUS, 12)
-
-local serverList = Instance.new("ScrollingFrame")
-serverList.Name = "ServerList"
-serverList.Position = UDim2.fromOffset(12, 76)
-serverList.Size = UDim2.fromOffset(496, 302)
-serverList.BackgroundColor3 = COLOR_LIST
-serverList.BorderSizePixel = 0
-serverList.CanvasSize = UDim2.new(0, 0, 0, 0)
-serverList.AutomaticCanvasSize = Enum.AutomaticSize.Y
-serverList.ScrollBarThickness = 5
-serverList.Parent = serverPage
-makeCorner(serverList, UDim.new(0, 8))
-
-local listLayout = Instance.new("UIListLayout")
-listLayout.SortOrder = Enum.SortOrder.LayoutOrder
-listLayout.Padding = UDim.new(0, 6)
-listLayout.Parent = serverList
-
-local listPadding = Instance.new("UIPadding")
-listPadding.PaddingTop = UDim.new(0, 6)
-listPadding.PaddingLeft = UDim.new(0, 6)
-listPadding.PaddingRight = UDim.new(0, 6)
-listPadding.PaddingBottom = UDim.new(0, 6)
-listPadding.Parent = serverList
-
 local bubble = Instance.new("TextButton")
 bubble.Name = "Bubble"
 bubble.Position = UDim2.fromOffset(10, 200)
@@ -567,6 +501,7 @@ ESP.Available = pcall(function()
     Drawing.new("Line"):Remove()
 end)
 
+;(function()
 local espObjects = {}
 local espOcclusion = {}
 local espConnection
@@ -920,7 +855,11 @@ if not ESP.Available then
     espHint.Text = "Executor không hỗ trợ Drawing API, ESP không khả dụng"
 end
 
+ESP.Page = espPage
+ESP.setEnabled = setESPEnabled
+ESP.refreshButtons = refreshESPButtons
 refreshESPButtons()
+end)()
 
 -- =====================================================================
 -- AIM ASSIST (Player + NPC) - phần viết lại
@@ -930,7 +869,7 @@ refreshESPButtons()
 
 local Aim
 
-do
+;(function()
 
     local AIM_MODES = { "BOTH", "PLAYERS", "NPCS" }
     local AIM_MODE_TEXT = {
@@ -1014,7 +953,7 @@ do
         return tostring(math.floor(value + 0.5))
     end
 
-    local espAimNote = makeLabel(espPage, "AimMovedNote",
+    local espAimNote = makeLabel(ESP.Page, "AimMovedNote",
         "Aim Assist đã chuyển sang mục AIM trong nhóm GAME.",
         UDim2.fromOffset(12, 268), UDim2.fromOffset(496, 20), 10)
     espAimNote.Font = Enum.Font.Gotham
@@ -1767,7 +1706,7 @@ do
         end
     end)
 
-end
+end)()
 
 local teleportPage = Instance.new("Frame")
 teleportPage.Name = "TeleportPage"
@@ -2025,235 +1964,278 @@ loadPoints()
 renderSavedPoints()
 
 local destroyScript
-
-local movePage = Instance.new("Frame")
-movePage.Name = "MovePage"
-movePage.Position = UDim2.fromOffset(0, 120)
-movePage.Size = UDim2.fromOffset(520, 386)
-movePage.BackgroundTransparency = 1
-movePage.Visible = false
-movePage.Parent = main
-
-local moveScroll = Instance.new("ScrollingFrame")
-moveScroll.Name = "MoveScroll"
-moveScroll.Position = UDim2.fromOffset(8, 6)
-moveScroll.Size = UDim2.fromOffset(504, 372)
-moveScroll.BackgroundColor3 = COLOR_LIST
-moveScroll.BorderSizePixel = 0
-moveScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
-moveScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-moveScroll.ScrollBarThickness = 4
-moveScroll.ScrollBarImageColor3 = COLOR_HINT
-moveScroll.ScrollingDirection = Enum.ScrollingDirection.Y
-moveScroll.Parent = movePage
-makeCorner(moveScroll, UDim.new(0, 8))
-
-do
-    local moveLayout = Instance.new("UIListLayout")
-    moveLayout.SortOrder = Enum.SortOrder.LayoutOrder
-    moveLayout.Padding = UDim.new(0, 6)
-    moveLayout.Parent = moveScroll
-
-    local movePadding = Instance.new("UIPadding")
-    movePadding.PaddingTop = UDim.new(0, 8)
-    movePadding.PaddingLeft = UDim.new(0, 8)
-    movePadding.PaddingRight = UDim.new(0, 8)
-    movePadding.PaddingBottom = UDim.new(0, 8)
-    movePadding.Parent = moveScroll
-end
-
-local function makeMoveSection(name, height, order)
-    local frame = Instance.new("Frame")
-    frame.Name = name
-    frame.Size = UDim2.new(1, 0, 0, height)
-    frame.BackgroundColor3 = COLOR_ROW
-    frame.BorderSizePixel = 0
-    frame.LayoutOrder = order
-    frame.Parent = moveScroll
-    makeCorner(frame, UDim.new(0, 7))
-    return frame
-end
-
-local speedSection = makeMoveSection("SpeedSection", 156, 1)
-
-makeLabel(speedSection, "SpeedTitle", "TỐC ĐỘ DI CHUYỂN (WALKSPEED)",
-    UDim2.fromOffset(10, 6), UDim2.fromOffset(468, 20), 12).TextColor3 = COLOR_HINT
-
-local walkSpeedBox = Instance.new("TextBox")
-walkSpeedBox.Name = "WalkSpeedBox"
-walkSpeedBox.Position = UDim2.fromOffset(10, 30)
-walkSpeedBox.Size = UDim2.fromOffset(308, 34)
-walkSpeedBox.BackgroundColor3 = Color3.fromRGB(245, 245, 245)
-walkSpeedBox.BorderSizePixel = 0
-walkSpeedBox.Font = Enum.Font.GothamBold
-walkSpeedBox.Text = "32"
-walkSpeedBox.PlaceholderText = "Nhập WalkSpeed (0.1 - 500)"
-walkSpeedBox.ClearTextOnFocus = false
-walkSpeedBox.TextColor3 = Color3.fromRGB(25, 30, 35)
-walkSpeedBox.TextSize = 14
-walkSpeedBox.Parent = speedSection
-makeCorner(walkSpeedBox, UDim.new(0, 7))
-
-local applySpeedBtn = makeButton(speedSection, "ApplyWalkSpeed", "ÁP DỤNG",
-    UDim2.fromOffset(326, 30), UDim2.fromOffset(152, 34), COLOR_PLUS, 12)
-
-local directSpeedBtn = makeButton(speedSection, "SpeedModeDirect", "CÁCH 1: ĐẶT WALKSpeed",
-    UDim2.fromOffset(10, 72), UDim2.fromOffset(230, 36), COLOR_NOCLIP_OFF, 11)
-local loopSpeedBtn = makeButton(speedSection, "SpeedModeLoop", "CÁCH 2: GIỮ WALKSpeed",
-    UDim2.fromOffset(248, 72), UDim2.fromOffset(230, 36), COLOR_NOCLIP_OFF, 11)
-
-local speedStatus = makeLabel(speedSection, "SpeedStatus", "Nhập tốc độ rồi nhấn ÁP DỤNG.",
-    UDim2.fromOffset(10, 114), UDim2.fromOffset(468, 36), 10)
-speedStatus.Font = Enum.Font.Gotham
-speedStatus.TextColor3 = COLOR_HINT
-speedStatus.TextWrapped = true
-
-local SPEED_MIN = 0.1
-local SPEED_MAX = 500
-local requestedWalkSpeed = 32
-local speedMode = nil
-local speedConnection = nil
-local originalWalkSpeed = nil
-local speedTargetHumanoid = nil
-
-local function setSpeedStatus(message)
-    speedStatus.Text = message
-end
-
-local function updateSpeedModeButtons()
-    directSpeedBtn.Text = "CÁCH 1: ĐẶT WALKSpeed" .. (speedMode == "direct" and " [ON]" or " [OFF]")
-    loopSpeedBtn.Text = "CÁCH 2: GIỮ WALKSpeed" .. (speedMode == "loop" and " [ON]" or " [OFF]")
-    directSpeedBtn.BackgroundColor3 = speedMode == "direct" and COLOR_FLY_ON or COLOR_NOCLIP_OFF
-    loopSpeedBtn.BackgroundColor3 = speedMode == "loop" and COLOR_FLY_ON or COLOR_NOCLIP_OFF
-end
-
-local function captureSpeedBaseline(hum)
-    if speedTargetHumanoid ~= hum then
-        speedTargetHumanoid = hum
-        originalWalkSpeed = hum and hum.WalkSpeed or nil
-    end
-end
-
-local function applyRequestedWalkSpeed()
-    local char = player.Character
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
-    if not hum then
-        setSpeedStatus("Chưa tìm thấy Humanoid. Hãy đợi nhân vật tải xong.")
-        return false
-    end
-    captureSpeedBaseline(hum)
-    local ok, err = pcall(function()
-        hum.WalkSpeed = requestedWalkSpeed
-    end)
-    if not ok then
-        setSpeedStatus("Không thể đặt WalkSpeed: " .. tostring(err))
-        return false
-    end
-    return true
-end
-
-local function stopSpeedMode(restore)
-    if speedConnection then
-        speedConnection:Disconnect()
-        speedConnection = nil
-    end
-
-    local hum = speedTargetHumanoid
-    if restore and hum and hum.Parent and originalWalkSpeed then
-        pcall(function()
-            hum.WalkSpeed = originalWalkSpeed
-        end)
-    end
-
-    speedMode = nil
-    speedTargetHumanoid = nil
-    originalWalkSpeed = nil
-    updateSpeedModeButtons()
-end
-
-local function setSpeedMode(mode)
-    if speedMode == mode then
-        stopSpeedMode(true)
-        setSpeedStatus("Đã tắt chế độ tăng tốc và khôi phục tốc độ trước đó.")
-        return
-    end
-
-    stopSpeedMode(true)
-    local char = player.Character
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
-    if not hum then
-        setSpeedStatus("Chưa tìm thấy nhân vật. Hãy thử bật lại sau.")
-        return
-    end
-
-    speedMode = mode
-    captureSpeedBaseline(hum)
-    if not applyRequestedWalkSpeed() then
-        stopSpeedMode(false)
-        return
-    end
-
-    if mode == "loop" then
-        speedConnection = RunService.Heartbeat:Connect(function()
-            local currentCharacter = player.Character
-            local currentHumanoid = currentCharacter and currentCharacter:FindFirstChildOfClass("Humanoid")
-            if currentHumanoid then
-                captureSpeedBaseline(currentHumanoid)
-                if currentHumanoid.WalkSpeed ~= requestedWalkSpeed then
-                    pcall(function()
-                        currentHumanoid.WalkSpeed = requestedWalkSpeed
-                    end)
-                end
-            end
-        end)
-        setSpeedStatus(string.format("Đang bật giữ tốc độ %.1f. Nếu game ghi đè WalkSpeed, script sẽ đặt lại mỗi frame.", requestedWalkSpeed))
-    else
-        setSpeedStatus(string.format("Đã đặt WalkSpeed = %.1f một lần. Nếu game tự ghi đè, hãy thử CÁCH 2.", requestedWalkSpeed))
-    end
-    updateSpeedModeButtons()
-end
-
-local function readRequestedWalkSpeed()
-    local value = tonumber(walkSpeedBox.Text)
-    if not value or value < SPEED_MIN or value > SPEED_MAX then
-        setSpeedStatus("Giá trị không hợp lệ. Hãy nhập số từ 0.1 đến 500.")
-        walkSpeedBox.Text = tostring(requestedWalkSpeed)
-        return false
-    end
-    requestedWalkSpeed = value
-    walkSpeedBox.Text = tostring(requestedWalkSpeed)
-    if speedMode then
-        local activeMode = speedMode
-        setSpeedMode(activeMode)
-        if speedMode ~= activeMode then
-            setSpeedMode(activeMode)
-        end
-        setSpeedStatus(string.format("Đã cập nhật tốc độ: %.1f | Phương pháp: %s",
-            requestedWalkSpeed, activeMode == "loop" and "Giữ WalkSpeed" or "Đặt một lần"))
-    else
-        setSpeedStatus(string.format("Đã lưu mức tốc độ %.1f. Chọn một phương pháp để bật.", requestedWalkSpeed))
-    end
-    return true
-end
-
-applySpeedBtn.Activated:Connect(readRequestedWalkSpeed)
-walkSpeedBox.FocusLost:Connect(function(enterPressed)
-    if enterPressed then
-        readRequestedWalkSpeed()
-    end
-end)
-directSpeedBtn.Activated:Connect(function()
-    setSpeedMode("direct")
-end)
-loopSpeedBtn.Activated:Connect(function()
-    setSpeedMode("loop")
-end)
-updateSpeedModeButtons()
-
--- ===== INF JUMP, BUNNY HOP, WALK ON WATER, SWIM =====
 local MOVE = {}
 
-do
+;(function()
+    local movePage = Instance.new("Frame")
+    movePage.Name = "MovePage"
+    movePage.Position = UDim2.fromOffset(0, 120)
+    movePage.Size = UDim2.fromOffset(520, 386)
+    movePage.BackgroundTransparency = 1
+    movePage.Visible = false
+    movePage.Parent = main
+    MOVE.page = movePage
+
+    local moveScroll = Instance.new("ScrollingFrame")
+    moveScroll.Name = "MoveScroll"
+    moveScroll.Position = UDim2.fromOffset(8, 6)
+    moveScroll.Size = UDim2.fromOffset(504, 372)
+    moveScroll.BackgroundColor3 = COLOR_LIST
+    moveScroll.BorderSizePixel = 0
+    moveScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+    moveScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    moveScroll.ScrollBarThickness = 4
+    moveScroll.ScrollBarImageColor3 = COLOR_HINT
+    moveScroll.ScrollingDirection = Enum.ScrollingDirection.Y
+    moveScroll.Parent = movePage
+    makeCorner(moveScroll, UDim.new(0, 8))
+
+    do
+        local moveLayout = Instance.new("UIListLayout")
+        moveLayout.SortOrder = Enum.SortOrder.LayoutOrder
+        moveLayout.Padding = UDim.new(0, 6)
+        moveLayout.Parent = moveScroll
+
+        local movePadding = Instance.new("UIPadding")
+        movePadding.PaddingTop = UDim.new(0, 8)
+        movePadding.PaddingLeft = UDim.new(0, 8)
+        movePadding.PaddingRight = UDim.new(0, 8)
+        movePadding.PaddingBottom = UDim.new(0, 8)
+        movePadding.Parent = moveScroll
+    end
+
+    local function makeMoveSection(name, height, order)
+        local frame = Instance.new("Frame")
+        frame.Name = name
+        frame.Size = UDim2.new(1, 0, 0, height)
+        frame.BackgroundColor3 = COLOR_ROW
+        frame.BorderSizePixel = 0
+        frame.LayoutOrder = order
+        frame.Parent = moveScroll
+        makeCorner(frame, UDim.new(0, 7))
+        return frame
+    end
+
+    local speedSection = makeMoveSection("SpeedSection", 156, 1)
+
+    makeLabel(speedSection, "SpeedTitle", "TỐC ĐỘ DI CHUYỂN (WALKSPEED)",
+        UDim2.fromOffset(10, 6), UDim2.fromOffset(468, 20), 12).TextColor3 = COLOR_HINT
+
+    local walkSpeedBox = Instance.new("TextBox")
+    walkSpeedBox.Name = "WalkSpeedBox"
+    walkSpeedBox.Position = UDim2.fromOffset(10, 30)
+    walkSpeedBox.Size = UDim2.fromOffset(308, 34)
+    walkSpeedBox.BackgroundColor3 = Color3.fromRGB(245, 245, 245)
+    walkSpeedBox.BorderSizePixel = 0
+    walkSpeedBox.Font = Enum.Font.GothamBold
+    walkSpeedBox.Text = "32"
+    walkSpeedBox.PlaceholderText = "Nhập WalkSpeed (0.1 - 500)"
+    walkSpeedBox.ClearTextOnFocus = false
+    walkSpeedBox.TextColor3 = Color3.fromRGB(25, 30, 35)
+    walkSpeedBox.TextSize = 14
+    walkSpeedBox.Parent = speedSection
+    makeCorner(walkSpeedBox, UDim.new(0, 7))
+
+    local applySpeedBtn = makeButton(speedSection, "ApplyWalkSpeed", "ÁP DỤNG",
+        UDim2.fromOffset(326, 30), UDim2.fromOffset(152, 34), COLOR_PLUS, 12)
+
+    local directSpeedBtn = makeButton(speedSection, "SpeedModeDirect", "CÁCH 1: ĐẶT WALKSpeed",
+        UDim2.fromOffset(10, 72), UDim2.fromOffset(230, 36), COLOR_NOCLIP_OFF, 11)
+    local loopSpeedBtn = makeButton(speedSection, "SpeedModeLoop", "CÁCH 2: GIỮ WALKSpeed",
+        UDim2.fromOffset(248, 72), UDim2.fromOffset(230, 36), COLOR_NOCLIP_OFF, 11)
+
+    local speedStatus = makeLabel(speedSection, "SpeedStatus", "Nhập tốc độ rồi nhấn ÁP DỤNG.",
+        UDim2.fromOffset(10, 114), UDim2.fromOffset(468, 36), 10)
+    speedStatus.Font = Enum.Font.Gotham
+    speedStatus.TextColor3 = COLOR_HINT
+    speedStatus.TextWrapped = true
+
+    local SPEED_MIN = 0.1
+    local SPEED_MAX = 500
+    local requestedWalkSpeed = 32
+    local speedMode = nil
+    local speedConnection = nil
+    local originalWalkSpeed = nil
+    local speedTargetHumanoid = nil
+
+    local function setSpeedStatus(message)
+        speedStatus.Text = message
+    end
+
+    local function updateSpeedModeButtons()
+        directSpeedBtn.Text = "CÁCH 1: ĐẶT WALKSpeed" .. (speedMode == "direct" and " [ON]" or " [OFF]")
+        loopSpeedBtn.Text = "CÁCH 2: GIỮ WALKSpeed" .. (speedMode == "loop" and " [ON]" or " [OFF]")
+        directSpeedBtn.BackgroundColor3 = speedMode == "direct" and COLOR_FLY_ON or COLOR_NOCLIP_OFF
+        loopSpeedBtn.BackgroundColor3 = speedMode == "loop" and COLOR_FLY_ON or COLOR_NOCLIP_OFF
+    end
+
+    local function captureSpeedBaseline(hum)
+        if speedTargetHumanoid ~= hum then
+            speedTargetHumanoid = hum
+            originalWalkSpeed = hum and hum.WalkSpeed or nil
+        end
+    end
+
+    local function applyRequestedWalkSpeed()
+        local char = player.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if not hum then
+            setSpeedStatus("Chưa tìm thấy Humanoid. Hãy đợi nhân vật tải xong.")
+            return false
+        end
+        captureSpeedBaseline(hum)
+        local ok, err = pcall(function()
+            hum.WalkSpeed = requestedWalkSpeed
+        end)
+        if not ok then
+            setSpeedStatus("Không thể đặt WalkSpeed: " .. tostring(err))
+            return false
+        end
+        return true
+    end
+
+    local function stopSpeedMode(restore)
+        if speedConnection then
+            speedConnection:Disconnect()
+            speedConnection = nil
+        end
+
+        local hum = speedTargetHumanoid
+        if restore and hum and hum.Parent and originalWalkSpeed then
+            pcall(function()
+                hum.WalkSpeed = originalWalkSpeed
+            end)
+        end
+
+        speedMode = nil
+        speedTargetHumanoid = nil
+        originalWalkSpeed = nil
+        updateSpeedModeButtons()
+    end
+
+    local function setSpeedMode(mode)
+        if speedMode == mode then
+            stopSpeedMode(true)
+            setSpeedStatus("Đã tắt chế độ tăng tốc và khôi phục tốc độ trước đó.")
+            return
+        end
+
+        stopSpeedMode(true)
+        local char = player.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if not hum then
+            setSpeedStatus("Chưa tìm thấy nhân vật. Hãy thử bật lại sau.")
+            return
+        end
+
+        speedMode = mode
+        captureSpeedBaseline(hum)
+        if not applyRequestedWalkSpeed() then
+            stopSpeedMode(false)
+            return
+        end
+
+        if mode == "loop" then
+            speedConnection = RunService.Heartbeat:Connect(function()
+                local currentCharacter = player.Character
+                local currentHumanoid = currentCharacter and currentCharacter:FindFirstChildOfClass("Humanoid")
+                if currentHumanoid then
+                    captureSpeedBaseline(currentHumanoid)
+                    if currentHumanoid.WalkSpeed ~= requestedWalkSpeed then
+                        pcall(function()
+                            currentHumanoid.WalkSpeed = requestedWalkSpeed
+                        end)
+                    end
+                end
+            end)
+            setSpeedStatus(string.format("Đang bật giữ tốc độ %.1f. Nếu game ghi đè WalkSpeed, script sẽ đặt lại mỗi frame.", requestedWalkSpeed))
+        else
+            setSpeedStatus(string.format("Đã đặt WalkSpeed = %.1f một lần. Nếu game tự ghi đè, hãy thử CÁCH 2.", requestedWalkSpeed))
+        end
+        updateSpeedModeButtons()
+    end
+
+    local function readRequestedWalkSpeed()
+        local value = tonumber(walkSpeedBox.Text)
+        if not value or value < SPEED_MIN or value > SPEED_MAX then
+            setSpeedStatus("Giá trị không hợp lệ. Hãy nhập số từ 0.1 đến 500.")
+            walkSpeedBox.Text = tostring(requestedWalkSpeed)
+            return false
+        end
+        requestedWalkSpeed = value
+        walkSpeedBox.Text = tostring(requestedWalkSpeed)
+        if speedMode then
+            local activeMode = speedMode
+            setSpeedMode(activeMode)
+            if speedMode ~= activeMode then
+                setSpeedMode(activeMode)
+            end
+            setSpeedStatus(string.format("Đã cập nhật tốc độ: %.1f | Phương pháp: %s",
+                requestedWalkSpeed, activeMode == "loop" and "Giữ WalkSpeed" or "Đặt một lần"))
+        else
+            setSpeedStatus(string.format("Đã lưu mức tốc độ %.1f. Chọn một phương pháp để bật.", requestedWalkSpeed))
+        end
+        return true
+    end
+
+    applySpeedBtn.Activated:Connect(readRequestedWalkSpeed)
+    walkSpeedBox.FocusLost:Connect(function(enterPressed)
+        if enterPressed then
+            readRequestedWalkSpeed()
+        end
+    end)
+    directSpeedBtn.Activated:Connect(function()
+        setSpeedMode("direct")
+    end)
+    loopSpeedBtn.Activated:Connect(function()
+        setSpeedMode("loop")
+    end)
+    updateSpeedModeButtons()
+
+    MOVE.getRequestedWalkSpeed = function()
+        return requestedWalkSpeed
+    end
+    MOVE.setRequestedWalkSpeed = function(value)
+        requestedWalkSpeed = value
+        walkSpeedBox.Text = tostring(value)
+    end
+    MOVE.getSpeedMode = function()
+        return speedMode
+    end
+    MOVE.setSpeedMode = setSpeedMode
+    MOVE.stopSpeedMode = stopSpeedMode
+    MOVE.onSpeedCharacterAdded = function(newCharacter)
+        if speedMode then
+            task.defer(function()
+                local newHumanoid = newCharacter:WaitForChild("Humanoid", 10)
+                if newHumanoid and speedMode then
+                    speedTargetHumanoid = nil
+                    originalWalkSpeed = nil
+                    captureSpeedBaseline(newHumanoid)
+                    pcall(function()
+                        newHumanoid.WalkSpeed = requestedWalkSpeed
+                    end)
+                end
+            end)
+        end
+    end
+end)()
+
+-- ===== INF JUMP, BUNNY HOP, WALK ON WATER, SWIM =====
+;(function()
+    local moveScroll = MOVE.page:WaitForChild("MoveScroll")
+    local function makeMoveSection(name, height, order)
+        local frame = Instance.new("Frame")
+        frame.Name = name
+        frame.Size = UDim2.new(1, 0, 0, height)
+        frame.BackgroundColor3 = COLOR_ROW
+        frame.BorderSizePixel = 0
+        frame.LayoutOrder = order
+        frame.Parent = moveScroll
+        makeCorner(frame, UDim.new(0, 7))
+        return frame
+    end
+
     local jumpSection = makeMoveSection("JumpBhopSection", 136, 2)
 
     makeLabel(jumpSection, "JumpBhopTitle", "NHẢY VÔ HẠN & BUNNY HOP",
@@ -2755,7 +2737,7 @@ do
     refreshJumpButtons()
     refreshBhopButtons()
     refreshWaterButtons()
-end
+end)()
 
 -- ===== TAB PLAYER (ANTI-AFK + TP TO PLAYER) =====
 local PLAYER_TAB = {}
@@ -2767,7 +2749,7 @@ PLAYER_TAB.page.BackgroundTransparency = 1
 PLAYER_TAB.page.Visible = false
 PLAYER_TAB.page.Parent = main
 
-do
+;(function()
     local playerPage = PLAYER_TAB.page
 
     makeLabel(playerPage, "AfkTitle", "CHỐNG TREO MÁY (ANTI-AFK)",
@@ -3040,7 +3022,7 @@ do
 
     updateAfkUI()
     PLAYER_TAB.refreshPlayers()
-end
+end)()
 
 -- ===== TAB SYSTEM (THÔNG TIN PHIÊN, REJOIN, DESTROY SCRIPT) =====
 local SYSTEM_TAB = {}
@@ -3052,7 +3034,7 @@ SYSTEM_TAB.page.BackgroundTransparency = 1
 SYSTEM_TAB.page.Visible = false
 SYSTEM_TAB.page.Parent = main
 
-do
+;(function()
     local systemPage = SYSTEM_TAB.page
 
     makeLabel(systemPage, "SystemTitle", "HỆ THỐNG & PHIÊN GAME",
@@ -3146,7 +3128,7 @@ do
     end)
 
     SYSTEM_TAB.refreshInfo = updateSessionInfo
-end
+end)()
 
 local function refreshToggles()
     if flying then
@@ -3608,6 +3590,76 @@ local function toggleFlight()
     end
 end
 
+local SERVER = {}
+
+;(function()
+local serverLoaded = false
+local serverLoading = false
+local maxDisplay = DEFAULT_DISPLAY
+local sortAscending = true
+local cachedServers = {}
+
+local serverPage = Instance.new("Frame")
+serverPage.Name = "ServerPage"
+serverPage.Position = UDim2.fromOffset(0, 120)
+serverPage.Size = UDim2.fromOffset(520, 386)
+serverPage.BackgroundTransparency = 1
+serverPage.Visible = false
+serverPage.Parent = main
+SERVER.page = serverPage
+
+local serverStatus = makeLabel(serverPage, "Status", "Chưa tải",
+    UDim2.fromOffset(12, 6), UDim2.fromOffset(252, 26), 12)
+serverStatus.Font = Enum.Font.Gotham
+
+local rejoinQuickBtn = makeButton(serverPage, "RejoinQuick", "REJOIN",
+    UDim2.fromOffset(272, 6), UDim2.fromOffset(96, 26), COLOR_FLY_OFF, 12)
+
+local refreshBtn = makeButton(serverPage, "Refresh", "LÀM MỚI",
+    UDim2.fromOffset(376, 6), UDim2.fromOffset(132, 26), COLOR_PLUS, 12)
+
+local maxBox = Instance.new("TextBox")
+maxBox.Name = "MaxBox"
+maxBox.Position = UDim2.fromOffset(12, 40)
+maxBox.Size = UDim2.fromOffset(170, 28)
+maxBox.BackgroundColor3 = Color3.fromRGB(245, 245, 245)
+maxBox.BorderSizePixel = 0
+maxBox.Font = Enum.Font.GothamBold
+maxBox.Text = tostring(maxDisplay)
+maxBox.TextColor3 = Color3.fromRGB(25, 30, 35)
+maxBox.TextSize = 13
+maxBox.ClearTextOnFocus = false
+maxBox.PlaceholderText = "Số server hiển thị (1-100)"
+maxBox.Parent = serverPage
+makeCorner(maxBox, UDim.new(0, 7))
+
+local sortBtn = makeButton(serverPage, "Sort", "SẮP XẾP: ÍT → NHIỀU",
+    UDim2.fromOffset(192, 40), UDim2.fromOffset(316, 28), COLOR_MINUS, 12)
+
+local serverList = Instance.new("ScrollingFrame")
+serverList.Name = "ServerList"
+serverList.Position = UDim2.fromOffset(12, 76)
+serverList.Size = UDim2.fromOffset(496, 302)
+serverList.BackgroundColor3 = COLOR_LIST
+serverList.BorderSizePixel = 0
+serverList.CanvasSize = UDim2.new(0, 0, 0, 0)
+serverList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+serverList.ScrollBarThickness = 5
+serverList.Parent = serverPage
+makeCorner(serverList, UDim.new(0, 8))
+
+local listLayout = Instance.new("UIListLayout")
+listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+listLayout.Padding = UDim.new(0, 6)
+listLayout.Parent = serverList
+
+local listPadding = Instance.new("UIPadding")
+listPadding.PaddingTop = UDim.new(0, 6)
+listPadding.PaddingLeft = UDim.new(0, 6)
+listPadding.PaddingRight = UDim.new(0, 6)
+listPadding.PaddingBottom = UDim.new(0, 6)
+listPadding.Parent = serverList
+
 local function setStatus(text)
     serverStatus.Text = text
 end
@@ -3882,9 +3934,40 @@ loadServers = function()
     end)
 end
 
+refreshBtn.Activated:Connect(loadServers)
+rejoinQuickBtn.Activated:Connect(function()
+    rejoinServer(setStatus)
+end)
+
+maxBox.FocusLost:Connect(function()
+    setMaxDisplay(maxBox.Text)
+end)
+
+sortBtn.Activated:Connect(function()
+    sortAscending = not sortAscending
+    updateSortButton()
+
+    if not serverLoaded then
+        return
+    end
+
+    if serverLoading then
+        refreshServerView()
+    else
+        loadServers()
+    end
+end)
+
+updateSortButton()
+SERVER.load = loadServers
+SERVER.isLoaded = function()
+    return serverLoaded
+end
+end)()
+
 local VIS = {}
 
-do
+;(function()
     local Lighting = game:GetService("Lighting")
 
     VIS.Fullbright = false
@@ -4159,7 +4242,7 @@ do
 
     refreshVisualButtons()
     ZM.refresh()
-end
+end)()
 
 SET.page = Instance.new("Frame")
 SET.page.Name = "SettingPage"
@@ -4248,7 +4331,7 @@ function SET.refresh()
     hint.Text = "E: lên   Q: xuống   E gần vật: tương tác   " .. SET.windowKey.Name .. ": ẩn/hiện"
 end
 
-do
+;(function()
     local profilesFile = "VHT_Profiles_" .. tostring(game.PlaceId) .. ".json"
     local savedProfiles = {}
 
@@ -4403,7 +4486,7 @@ do
     end
 
     SET.reloadProfiles()
-end
+end)()
 function TABS.layout(groupName)
     local list = groupName and TABS.groups[groupName] or {}
     for _, btn in pairs(TABS.sub) do
@@ -4424,13 +4507,13 @@ end
 
 local function showTab(tabName)
     flyPage.Visible = tabName == "FLY"
-    movePage.Visible = tabName == "MOVE"
+    MOVE.page.Visible = tabName == "MOVE"
     teleportPage.Visible = tabName == "TELEPORT"
     PLAYER_TAB.page.Visible = tabName == "PLAYER"
     Aim.Page.Visible = tabName == "AIM"
-    espPage.Visible = tabName == "ESP"
+    ESP.Page.Visible = tabName == "ESP"
     ZM.page.Visible = tabName == "VISUAL"
-    serverPage.Visible = tabName == "SERVER"
+    SERVER.page.Visible = tabName == "SERVER"
     SYSTEM_TAB.page.Visible = tabName == "SYSTEM"
     SET.page.Visible = tabName == "SETTING"
 
@@ -4448,8 +4531,8 @@ local function showTab(tabName)
     end
     SET.tab.BackgroundColor3 = tabName == "SETTING" and COLOR_TAB_ON or COLOR_TAB_OFF
 
-    if tabName == "SERVER" and not serverLoaded then
-        loadServers()
+    if tabName == "SERVER" and not SERVER.isLoaded() then
+        SERVER.load()
     elseif tabName == "PLAYER" then
         PLAYER_TAB.refreshPlayers()
     elseif tabName == "SYSTEM" and SYSTEM_TAB.refreshInfo then
@@ -4457,7 +4540,6 @@ local function showTab(tabName)
     end
 end
 
-updateSortButton()
 showTab("FLY")
 
 toggle.Activated:Connect(toggleFlight)
@@ -4478,30 +4560,7 @@ ZM.tab.Activated:Connect(function() showTab("VISUAL") end)
 serverTab.Activated:Connect(function() showTab("SERVER") end)
 systemTab.Activated:Connect(function() showTab("SYSTEM") end)
 SET.tab.Activated:Connect(function() showTab("SETTING") end)
-refreshBtn.Activated:Connect(loadServers)
-rejoinQuickBtn.Activated:Connect(function()
-    rejoinServer(setStatus)
-end)
 minimizeBtn.Activated:Connect(minimizeWindow)
-
-maxBox.FocusLost:Connect(function()
-    setMaxDisplay(maxBox.Text)
-end)
-
-sortBtn.Activated:Connect(function()
-    sortAscending = not sortAscending
-    updateSortButton()
-
-    if not serverLoaded then
-        return
-    end
-
-    if serverLoading then
-        refreshServerView()
-    else
-        loadServers()
-    end
-end)
 
 trackConnection(UserInputService.InputBegan:Connect(function(input, processed)
 
@@ -4589,8 +4648,8 @@ trackConnection(UserInputService.InputBegan:Connect(function(input, processed)
     elseif input.KeyCode == Enum.KeyCode.N then
         toggleNoclip()
     elseif input.KeyCode == Enum.KeyCode.G then
-        setESPEnabled(not ESP.Enabled)
-        refreshESPButtons()
+        ESP.setEnabled(not ESP.Enabled)
+        ESP.refreshButtons()
     elseif input.KeyCode == Aim.ToggleKey then
         Aim.setEnabled(not Aim.Enabled)
     elseif input.KeyCode == SET.windowKey then
@@ -4613,7 +4672,7 @@ destroyScript = function(animate)
     ESP.Destroy()
     Aim.destroy()
     VIS.destroy()
-    stopSpeedMode(true)
+    MOVE.stopSpeedMode(true)
     MOVE.destroy()
     PLAYER_TAB.destroy()
     disconnectAllConnections()
@@ -4650,20 +4709,7 @@ trackConnection(player.CharacterAdded:Connect(function(newCharacter)
     root = nil
 
     MOVE.onCharacterAdded(newCharacter)
-
-    if speedMode then
-        task.defer(function()
-            local newHumanoid = newCharacter:WaitForChild("Humanoid", 10)
-            if newHumanoid and speedMode then
-                speedTargetHumanoid = nil
-                originalWalkSpeed = nil
-                captureSpeedBaseline(newHumanoid)
-                pcall(function()
-                    newHumanoid.WalkSpeed = requestedWalkSpeed
-                end)
-            end
-        end)
-    end
+    MOVE.onSpeedCharacterAdded(newCharacter)
 end))
 
 function SET.build()
@@ -4674,8 +4720,8 @@ function SET.build()
         fullbright = VIS.Fullbright,
         noFog = VIS.NoFog,
         noclip = noclip,
-        speedMode = speedMode,
-        walkSpeed = requestedWalkSpeed,
+        speedMode = MOVE.getSpeedMode(),
+        walkSpeed = MOVE.getRequestedWalkSpeed(),
         infJump = MOVE.infJump,
         bunnyHop = MOVE.bhop,
         bhopSpeed = MOVE.bhopSpeed,
@@ -4722,8 +4768,7 @@ function SET.applyConfig(data)
         FC.speedBox.Text = tostring(data.freecamSpeed)
     end
     if type(data.walkSpeed) == "number" then
-        requestedWalkSpeed = data.walkSpeed
-        walkSpeedBox.Text = tostring(data.walkSpeed)
+        MOVE.setRequestedWalkSpeed(data.walkSpeed)
     end
     if type(data.bhopSpeed) == "number" then
         MOVE.setBhopSpeed(data.bhopSpeed)
@@ -4750,7 +4795,7 @@ function SET.applyConfig(data)
         setNoclip(data.noclip)
     end
     if type(data.esp) == "boolean" then
-        setESPEnabled(data.esp)
+        ESP.setEnabled(data.esp)
     end
     if type(data.espSkeleton) == "boolean" then
         ESP.Skeleton = data.espSkeleton
@@ -4758,7 +4803,7 @@ function SET.applyConfig(data)
     if type(data.espOcclusion) == "boolean" then
         ESP.OcclusionCheck = data.espOcclusion
     end
-    refreshESPButtons()
+    ESP.refreshButtons()
     Aim.applyConfig(data)
     VIS.applyConfig(data)
 
@@ -4772,19 +4817,19 @@ function SET.applyConfig(data)
     end
     if data.speedMode == "direct" or data.speedMode == "loop" then
         local mode = data.speedMode
-        if speedMode ~= mode then
+        if MOVE.getSpeedMode() ~= mode then
             task.spawn(function()
                 if not player.Character then
                     player.CharacterAdded:Wait()
                 end
                 local hum = player.Character and player.Character:WaitForChild("Humanoid", 10)
                 if hum then
-                    setSpeedMode(mode)
+                    MOVE.setSpeedMode(mode)
                 end
             end)
         end
     else
-        stopSpeedMode(true)
+        MOVE.stopSpeedMode(true)
     end
 
     SET.refresh()
