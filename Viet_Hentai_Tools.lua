@@ -5419,7 +5419,7 @@ local THEMES = {
         on = Color3.fromRGB(175, 125, 255), plus = Color3.fromRGB(195, 160, 255),
         minus = Color3.fromRGB(150, 130, 240), warn = Color3.fromRGB(255, 190, 120),
         close = Color3.fromRGB(255, 110, 150), off = Color3.fromRGB(120, 110, 140),
-        input = Color3.fromRGB(50, 40, 70), inputText = Color3.fromRGB(240, 235, 250),
+        input = Color3.fromRGB(98, 84, 130), inputText = Color3.fromRGB(255, 255, 255),
         join = Color3.fromRGB(120, 100, 255), noclipOn = Color3.fromRGB(175, 125, 255),
     },
     {
@@ -5431,7 +5431,7 @@ local THEMES = {
         on = Color3.fromRGB(235, 105, 125), plus = Color3.fromRGB(245, 140, 155),
         minus = Color3.fromRGB(240, 130, 100), warn = Color3.fromRGB(255, 200, 110),
         close = Color3.fromRGB(255, 80, 100), off = Color3.fromRGB(130, 115, 120),
-        input = Color3.fromRGB(64, 40, 48), inputText = Color3.fromRGB(250, 238, 240),
+        input = Color3.fromRGB(116, 74, 86), inputText = Color3.fromRGB(255, 255, 255),
         join = Color3.fromRGB(200, 70, 95), noclipOn = Color3.fromRGB(235, 105, 125),
     },
     {
@@ -5443,7 +5443,7 @@ local THEMES = {
         on = Color3.fromRGB(90, 195, 255), plus = Color3.fromRGB(125, 210, 255),
         minus = Color3.fromRGB(80, 170, 240), warn = Color3.fromRGB(255, 215, 100),
         close = Color3.fromRGB(255, 110, 110), off = Color3.fromRGB(120, 140, 160),
-        input = Color3.fromRGB(30, 50, 72), inputText = Color3.fromRGB(235, 245, 255),
+        input = Color3.fromRGB(60, 92, 128), inputText = Color3.fromRGB(255, 255, 255),
         join = Color3.fromRGB(60, 130, 220), noclipOn = Color3.fromRGB(90, 195, 255),
     },
     {
