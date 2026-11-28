@@ -5519,13 +5519,13 @@ local function applyThemePalette(theme)
                 inst.BackgroundColor3 = newColor
             end
         end
-        if (inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox")) then
+        if inst:IsA("TextBox") and inst.TextColor3 == old.inputText then
+            inst.TextColor3 = theme.inputText
+        elseif inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox") then
             if inst.TextColor3 == old.text then
                 inst.TextColor3 = theme.text
             elseif inst.TextColor3 == old.hint then
                 inst.TextColor3 = theme.hint
-            elseif inst.TextColor3 == old.inputText then
-                inst.TextColor3 = theme.inputText
             end
         end
         if inst:IsA("UIStroke") and inst.Color == old.stroke then
