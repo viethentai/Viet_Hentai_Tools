@@ -4481,18 +4481,47 @@ local VIS = {}
     ZM.refresh()
 end)()
 
-SET.page = Instance.new("ScrollingFrame")
+SET.page = Instance.new("Frame")
 SET.page.Name = "SettingPage"
 SET.page.Position = UDim2.fromOffset(0, 120)
 SET.page.Size = UDim2.fromOffset(520, 386)
 SET.page.BackgroundTransparency = 1
-SET.page.BorderSizePixel = 0
-SET.page.CanvasSize = UDim2.fromOffset(0, 770)
-SET.page.ScrollBarThickness = 5
 SET.page.Visible = false
 SET.page.Parent = main
 
-makeLabel(SET.page, "SettingTitle", "CÀI ĐẶT & HỆ THỐNG",
+local function makeSubPage(name)
+    local page = Instance.new("Frame")
+    page.Name = name
+    page.Size = UDim2.fromOffset(520, 386)
+    page.BackgroundTransparency = 1
+    page.Visible = false
+    page.Parent = SET.page
+    return page
+end
+SET.configPage = makeSubPage("ConfigPage")
+SET.infoPage = makeSubPage("InfoPage")
+
+SET.subConfigBtn = makeButton(main, "SubConfig", "CONFIG", UDim2.fromOffset(14, 84), UDim2.fromOffset(250, 28), COLOR_TAB_ON, 9)
+SET.subInfoBtn = makeButton(main, "SubInfo", "INFO", UDim2.fromOffset(270, 84), UDim2.fromOffset(236, 28), COLOR_TAB_OFF, 9)
+SET.subConfigBtn.TextColor3 = COLOR_TEXT
+SET.subInfoBtn.TextColor3 = COLOR_TEXT
+SET.subConfigBtn.Visible = false
+SET.subInfoBtn.Visible = false
+
+function SET.showSub(name)
+    SET.configPage.Visible = name == "CONFIG"
+    SET.infoPage.Visible = name == "INFO"
+    SET.subConfigBtn.BackgroundColor3 = name == "CONFIG" and COLOR_TAB_ON or COLOR_TAB_OFF
+    SET.subInfoBtn.BackgroundColor3 = name == "INFO" and COLOR_TAB_ON or COLOR_TAB_OFF
+    if name == "INFO" and SET.onInfoShown then
+        SET.onInfoShown()
+    end
+end
+SET.subConfigBtn.Activated:Connect(function() SET.showSub("CONFIG") end)
+SET.subInfoBtn.Activated:Connect(function() SET.showSub("INFO") end)
+SET.showSub("CONFIG")
+
+makeLabel(SET.configPage, "SettingTitle", "CẤU HÌNH",
     UDim2.fromOffset(12, 10), UDim2.fromOffset(496, 22), 15)
 
 SET.configNameBox = Instance.new("TextBox")
@@ -4507,13 +4536,13 @@ SET.configNameBox.PlaceholderText = "Tên cấu hình..."
 SET.configNameBox.ClearTextOnFocus = false
 SET.configNameBox.TextColor3 = Color3.fromRGB(25, 30, 35)
 SET.configNameBox.TextSize = 13
-SET.configNameBox.Parent = SET.page
+SET.configNameBox.Parent = SET.configPage
 makeCorner(SET.configNameBox, UDim.new(0, 7))
 
-SET.saveBtn = makeButton(SET.page, "SaveConfig", "LƯU CẤU HÌNH",
+SET.saveBtn = makeButton(SET.configPage, "SaveConfig", "LƯU CẤU HÌNH",
     UDim2.fromOffset(352, 36), UDim2.fromOffset(156, 34), COLOR_PLUS, 12)
 
-makeLabel(SET.page, "ProfilesLabel", "CẤU HÌNH ĐÃ LƯU — bấm TẢI để áp dụng",
+makeLabel(SET.configPage, "ProfilesLabel", "CẤU HÌNH ĐÃ LƯU — bấm TẢI để áp dụng",
     UDim2.fromOffset(12, 78), UDim2.fromOffset(496, 18), 10).TextColor3 = COLOR_HINT
 
 SET.profileList = Instance.new("ScrollingFrame")
@@ -4525,7 +4554,7 @@ SET.profileList.BorderSizePixel = 0
 SET.profileList.CanvasSize = UDim2.new(0, 0, 0, 0)
 SET.profileList.AutomaticCanvasSize = Enum.AutomaticSize.Y
 SET.profileList.ScrollBarThickness = 5
-SET.profileList.Parent = SET.page
+SET.profileList.Parent = SET.configPage
 makeCorner(SET.profileList, UDim.new(0, 8))
 
 local profileLayout = Instance.new("UIListLayout")
@@ -4547,27 +4576,198 @@ profileEmpty.Font = Enum.Font.Gotham
 profileEmpty.TextColor3 = COLOR_HINT
 profileEmpty.TextXAlignment = Enum.TextXAlignment.Center
 
-SET.windowKeyBtn = makeButton(SET.page, "WindowKeyBind", "",
+SET.windowKeyBtn = makeButton(SET.configPage, "WindowKeyBind", "",
     UDim2.fromOffset(12, 260), UDim2.fromOffset(496, 32), COLOR_MINUS, 12)
 
-SET.themeBtn = makeButton(SET.page, "ThemeButton", "ĐỔI THEME: MẶC ĐỊNH",
+SET.themeBtn = makeButton(SET.configPage, "ThemeButton", "ĐỔI THEME: MẶC ĐỊNH",
     UDim2.fromOffset(12, 298), UDim2.fromOffset(496, 30), COLOR_NOCLIP_OFF, 12)
 
-SET.statusLabel = makeLabel(SET.page, "SettingStatus",
+SET.statusLabel = makeLabel(SET.configPage, "SettingStatus",
     "Cấu hình tự động tải khi mở script; cấu hình có tên được lưu riêng.",
     UDim2.fromOffset(12, 336), UDim2.fromOffset(496, 44), 10)
 SET.statusLabel.Font = Enum.Font.Gotham
 SET.statusLabel.TextColor3 = COLOR_HINT
 SET.statusLabel.TextWrapped = true
 
+-- ===== BẢNG XẾP HẠNG (GIỮ TAB ĐỂ XEM, ĐỌC TỪ leaderstats CỦA GAME) =====
+local lbFrame = Instance.new("Frame")
+lbFrame.Name = "LeaderboardOverlay"
+lbFrame.AnchorPoint = Vector2.new(0.5, 0)
+lbFrame.Position = UDim2.new(0.5, 0, 0, 60)
+lbFrame.Size = UDim2.fromOffset(480, 360)
+lbFrame.BackgroundColor3 = COLOR_BG
+lbFrame.BorderSizePixel = 0
+lbFrame.Visible = false
+lbFrame.ZIndex = 40
+lbFrame.Parent = gui
+makeCorner(lbFrame, UDim.new(0, 10))
+
+local lbStroke = Instance.new("UIStroke")
+lbStroke.Color = COLOR_STROKE
+lbStroke.Thickness = 1.5
+lbStroke.Parent = lbFrame
+
+local lbTitle = makeLabel(lbFrame, "LbTitle", "BẢNG XẾP HẠNG", UDim2.fromOffset(12, 8), UDim2.fromOffset(456, 20), 13)
+lbTitle.TextXAlignment = Enum.TextXAlignment.Center
+
+local lbHeader = Instance.new("Frame")
+lbHeader.Name = "LbHeader"
+lbHeader.Position = UDim2.fromOffset(12, 34)
+lbHeader.Size = UDim2.fromOffset(456, 24)
+lbHeader.BackgroundColor3 = COLOR_ROW
+lbHeader.BorderSizePixel = 0
+lbHeader.Parent = lbFrame
+makeCorner(lbHeader, UDim.new(0, 6))
+
+local lbScroll = Instance.new("ScrollingFrame")
+lbScroll.Name = "LbRows"
+lbScroll.Position = UDim2.fromOffset(12, 62)
+lbScroll.Size = UDim2.fromOffset(456, 286)
+lbScroll.BackgroundTransparency = 1
+lbScroll.BorderSizePixel = 0
+lbScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+lbScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+lbScroll.ScrollBarThickness = 4
+lbScroll.Parent = lbFrame
+
+local lbLayout = Instance.new("UIListLayout")
+lbLayout.SortOrder = Enum.SortOrder.LayoutOrder
+lbLayout.Padding = UDim.new(0, 3)
+lbLayout.Parent = lbScroll
+
+local function formatStatValue(v)
+    if type(v) ~= "number" then
+        return tostring(v)
+    end
+    if v ~= math.floor(v) then
+        return string.format("%.2f", v)
+    end
+    local digits = string.format("%.0f", math.abs(v))
+    digits = digits:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+    digits = digits:gsub("^,", "")
+    return (v < 0 and "-" or "") .. digits
+end
+
+local function renderLeaderboard()
+    for _, child in ipairs(lbScroll:GetChildren()) do
+        if child:IsA("Frame") then
+            child:Destroy()
+        end
+    end
+    for _, child in ipairs(lbHeader:GetChildren()) do
+        if child:IsA("TextLabel") then
+            child:Destroy()
+        end
+    end
+
+    local columns, seen, rows = {}, {}, {}
+    for _, otherPlayer in ipairs(Players:GetPlayers()) do
+        local values = {}
+        local folder = otherPlayer:FindFirstChild("leaderstats")
+        if folder then
+            for _, stat in ipairs(folder:GetChildren()) do
+                if stat:IsA("ValueBase") then
+                    values[stat.Name] = stat.Value
+                    if not seen[stat.Name] then
+                        seen[stat.Name] = true
+                        table.insert(columns, stat.Name)
+                    end
+                end
+            end
+        end
+        table.insert(rows, { player = otherPlayer, values = values })
+    end
+
+    -- Sắp xếp theo cột đầu tiên (giảm dần), cột đầu không phải số thì sắp theo tên
+    local firstColumn = columns[1]
+    local function sortKey(row)
+        local v = firstColumn and row.values[firstColumn]
+        return type(v) == "number" and v or -math.huge
+    end
+    table.sort(rows, function(a, b)
+        local ka, kb = sortKey(a), sortKey(b)
+        if ka ~= kb then
+            return ka > kb
+        end
+        return string.lower(a.player.DisplayName) < string.lower(b.player.DisplayName)
+    end)
+
+    local nameWidth = 170
+    local statCount = #columns
+    local colWidth = statCount > 0 and math.clamp(math.floor(270 / statCount), 60, 140) or 0
+    local function statX(index)
+        return nameWidth + (index - 1) * colWidth
+    end
+
+    lbTitle.Text = statCount > 0 and "BẢNG XẾP HẠNG" or "BẢNG XẾP HẠNG (game không có leaderstats)"
+
+    local function headerLabel(name, x, width, text, align)
+        local label = makeLabel(lbHeader, name, text, UDim2.fromOffset(x, 0), UDim2.fromOffset(width, 24), 11)
+        label.TextColor3 = COLOR_HINT
+        label.TextXAlignment = align
+        return label
+    end
+    headerLabel("HdrName", 10, nameWidth - 12, "Tên", Enum.TextXAlignment.Left)
+    for index, col in ipairs(columns) do
+        headerLabel("Hdr_" .. col, statX(index), colWidth - 8, col, Enum.TextXAlignment.Right)
+    end
+
+    for index, row in ipairs(rows) do
+        local rowFrame = Instance.new("Frame")
+        rowFrame.Name = "Row_" .. row.player.Name
+        rowFrame.Size = UDim2.new(1, -4, 0, 24)
+        rowFrame.BackgroundColor3 = row.player == player and COLOR_CURRENT or COLOR_ROW
+        rowFrame.BorderSizePixel = 0
+        rowFrame.LayoutOrder = index
+        rowFrame.Parent = lbScroll
+        makeCorner(rowFrame, UDim.new(0, 6))
+
+        local function cell(name, x, width, text, align)
+            local label = makeLabel(rowFrame, name, text, UDim2.fromOffset(x, 0), UDim2.fromOffset(width, 24), 11)
+            label.Font = Enum.Font.Gotham
+            label.TextXAlignment = align
+            return label
+        end
+
+        cell("Name", 8, nameWidth - 12, row.player.DisplayName, Enum.TextXAlignment.Left)
+        for cIndex, col in ipairs(columns) do
+            local v = row.values[col]
+            cell("Col_" .. col, statX(cIndex), colWidth - 8,
+                v ~= nil and formatStatValue(v) or "—", Enum.TextXAlignment.Right)
+        end
+    end
+end
+
+trackConnection(UserInputService.InputBegan:Connect(function(input)
+    if input.KeyCode == Enum.KeyCode.Tab and not UserInputService:GetFocusedTextBox() then
+        lbFrame.Visible = true
+        renderLeaderboard()
+    end
+end))
+
+trackConnection(UserInputService.InputEnded:Connect(function(input)
+    if input.KeyCode == Enum.KeyCode.Tab then
+        lbFrame.Visible = false
+    end
+end))
+
+task.spawn(function()
+    while not isDestroyed and gui.Parent do
+        if lbFrame.Visible then
+            renderLeaderboard()
+        end
+        task.wait(0.5)
+    end
+end)
+
 -- ===== HỆ THỐNG (CHUYỂN TỪ TAB SYSTEM SANG SETTING) =====
 local SYSTEM_TAB = {}
 SYSTEM_TAB.page = Instance.new("Frame")
 SYSTEM_TAB.page.Name = "SystemSection"
-SYSTEM_TAB.page.Position = UDim2.fromOffset(0, 392)
-SYSTEM_TAB.page.Size = UDim2.fromOffset(520, 370)
+SYSTEM_TAB.page.Position = UDim2.fromOffset(0, 0)
+SYSTEM_TAB.page.Size = UDim2.fromOffset(520, 386)
 SYSTEM_TAB.page.BackgroundTransparency = 1
-SYSTEM_TAB.page.Parent = SET.page
+SYSTEM_TAB.page.Parent = SET.infoPage
 
 ;(function()
     local systemPage = SYSTEM_TAB.page
@@ -4575,40 +4775,107 @@ SYSTEM_TAB.page.Parent = SET.page
     makeLabel(systemPage, "SystemTitle", "HỆ THỐNG & PHIÊN GAME",
         UDim2.fromOffset(12, 10), UDim2.fromOffset(496, 22), 14)
 
-    local infoCard = Instance.new("Frame")
-    infoCard.Name = "SessionInfoCard"
-    infoCard.Position = UDim2.fromOffset(12, 38)
-    infoCard.Size = UDim2.fromOffset(496, 92)
-    infoCard.BackgroundColor3 = COLOR_LIST
-    infoCard.BorderSizePixel = 0
-    infoCard.Parent = systemPage
-    makeCorner(infoCard, UDim.new(0, 8))
+    local gameCard = Instance.new("Frame")
+    gameCard.Name = "GameInfoCard"
+    gameCard.Position = UDim2.fromOffset(12, 38)
+    gameCard.Size = UDim2.fromOffset(242, 132)
+    gameCard.BackgroundColor3 = COLOR_LIST
+    gameCard.BorderSizePixel = 0
+    gameCard.Parent = systemPage
+    makeCorner(gameCard, UDim.new(0, 8))
 
-    local infoText = makeLabel(infoCard, "SessionInfoText", "",
-        UDim2.fromOffset(12, 8), UDim2.fromOffset(472, 76), 11)
+    local infoText = makeLabel(gameCard, "SessionInfoText", "",
+        UDim2.fromOffset(10, 8), UDim2.fromOffset(222, 116), 11)
     infoText.Font = Enum.Font.Gotham
     infoText.TextWrapped = true
     infoText.TextYAlignment = Enum.TextYAlignment.Top
+
+    local playerCard = Instance.new("Frame")
+    playerCard.Name = "PlayerListCard"
+    playerCard.Position = UDim2.fromOffset(266, 38)
+    playerCard.Size = UDim2.fromOffset(242, 132)
+    playerCard.BackgroundColor3 = COLOR_LIST
+    playerCard.BorderSizePixel = 0
+    playerCard.Parent = systemPage
+    makeCorner(playerCard, UDim.new(0, 8))
+
+    local playerTitle = makeLabel(playerCard, "PlayerListTitle", "Người chơi",
+        UDim2.fromOffset(10, 6), UDim2.fromOffset(222, 18), 11)
+    playerTitle.TextColor3 = COLOR_HINT
+
+    local playerScroll = Instance.new("ScrollingFrame")
+    playerScroll.Name = "PlayerList"
+    playerScroll.Position = UDim2.fromOffset(6, 28)
+    playerScroll.Size = UDim2.fromOffset(230, 98)
+    playerScroll.BackgroundTransparency = 1
+    playerScroll.BorderSizePixel = 0
+    playerScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+    playerScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    playerScroll.ScrollBarThickness = 4
+    playerScroll.Parent = playerCard
+
+    local playerLayout = Instance.new("UIListLayout")
+    playerLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    playerLayout.Padding = UDim.new(0, 2)
+    playerLayout.Parent = playerScroll
+
+    local function refreshPlayerList()
+        for _, child in ipairs(playerScroll:GetChildren()) do
+            if child:IsA("TextLabel") then
+                child:Destroy()
+            end
+        end
+
+        local list = Players:GetPlayers()
+        table.sort(list, function(a, b)
+            return string.lower(a.DisplayName) < string.lower(b.DisplayName)
+        end)
+
+        for index, otherPlayer in ipairs(list) do
+            local text = string.format("%s (@%s)", otherPlayer.DisplayName, otherPlayer.Name)
+            if otherPlayer == player then
+                text = text .. " (bạn)"
+            end
+            local row = makeLabel(playerScroll, "P_" .. otherPlayer.Name, text,
+                UDim2.fromOffset(0, 0), UDim2.new(1, -6, 0, 16), 10)
+            row.Font = Enum.Font.Gotham
+            row.LayoutOrder = index
+        end
+        playerTitle.Text = string.format("Người chơi (%d)", #list)
+    end
 
     local function updateSessionInfo()
         local jobIdText = (game.JobId and game.JobId ~= "") and game.JobId or "(Trống / Studio)"
         infoText.Text = string.format("Game: %s\nPlaceId: %s\nJobId: %s",
             tostring(gameName), tostring(game.PlaceId), jobIdText)
+        refreshPlayerList()
     end
     updateSessionInfo()
+    SET.onInfoShown = updateSessionInfo
+
+    trackConnection(Players.PlayerAdded:Connect(function()
+        if not isDestroyed and SET.infoPage.Visible then
+            refreshPlayerList()
+        end
+    end))
+    trackConnection(Players.PlayerRemoving:Connect(function()
+        if not isDestroyed and SET.infoPage.Visible then
+            task.defer(refreshPlayerList)
+        end
+    end))
 
     local copyJobBtn = makeButton(systemPage, "CopyJobId", "SAO CHÉP JOB ID",
-        UDim2.fromOffset(12, 140), UDim2.fromOffset(496, 36), COLOR_MINUS, 12)
+        UDim2.fromOffset(12, 178), UDim2.fromOffset(496, 34), COLOR_MINUS, 12)
 
     local rejoinBtn = makeButton(systemPage, "RejoinServer", "REJOIN SERVER",
-        UDim2.fromOffset(12, 186), UDim2.fromOffset(496, 44), COLOR_FLY_OFF, 14)
+        UDim2.fromOffset(12, 218), UDim2.fromOffset(496, 40), COLOR_FLY_OFF, 14)
 
     local destroyBtn = makeButton(systemPage, "DestroyScript", "DESTROY SCRIPT",
-        UDim2.fromOffset(12, 240), UDim2.fromOffset(496, 44), COLOR_CLOSE, 14)
+        UDim2.fromOffset(12, 264), UDim2.fromOffset(496, 40), COLOR_CLOSE, 14)
 
     local systemStatus = makeLabel(systemPage, "SystemStatus",
         "Rejoin: vào lại đúng server hiện tại. Destroy Script: tắt mọi chức năng và xóa UI.",
-        UDim2.fromOffset(12, 296), UDim2.fromOffset(496, 56), 10)
+        UDim2.fromOffset(12, 310), UDim2.fromOffset(496, 66), 10)
     systemStatus.Font = Enum.Font.Gotham
     systemStatus.TextColor3 = COLOR_HINT
     systemStatus.TextWrapped = true
@@ -4880,6 +5147,8 @@ local function showTab(tabName)
     ZM.page.Visible = tabName == "VISUAL"
     SERVER.page.Visible = tabName == "SERVER"
     SET.page.Visible = tabName == "SETTING"
+    SET.subConfigBtn.Visible = tabName == "SETTING"
+    SET.subInfoBtn.Visible = tabName == "SETTING"
     combatPage.Visible = tabName == "COMBAT"
     fpsPage.Visible = tabName == "FPS"
 
