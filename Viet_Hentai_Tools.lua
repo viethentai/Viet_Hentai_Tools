@@ -5117,6 +5117,8 @@ end
         SET.setStatus("Đã tải cấu hình: " .. name)
     end
 
+    local pendingOverwrite = nil
+
     function SET.saveProfile()
         local name = SET.configNameBox.Text
         name = name:gsub("^%s+", ""):gsub("%s+$", "")
@@ -5128,6 +5130,19 @@ end
                 name = "Cấu hình " .. tostring(index)
             end
         end
+
+        if savedProfiles[name] and pendingOverwrite ~= name then
+            pendingOverwrite = name
+            SET.setStatus("Cấu hình \"" .. name .. "\" đã tồn tại. Bấm LƯU lần nữa trong 4 giây để ghi đè.")
+            task.delay(4, function()
+                if pendingOverwrite == name then
+                    pendingOverwrite = nil
+                    SET.setStatus("Đã hủy ghi đè cấu hình \"" .. name .. "\".")
+                end
+            end)
+            return
+        end
+        pendingOverwrite = nil
 
         local config = SET.build()
         config.savedAt = os.time()
