@@ -61,6 +61,7 @@ local PROMPT_SEARCH_RADIUS = 32
 
 local WINDOW_SIZE = UDim2.fromOffset(520, 506)
 local BUBBLE_SIZE = UDim2.fromOffset(52, 52)
+local BUBBLE_ICON_IMAGE = "" -- ví dụ: "rbxassetid://123456789"; để trống = hiện chữ "VH"
 local TWEEN_MINIMIZE = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
 local TWEEN_RESTORE = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local TWEEN_CLOSE = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
@@ -393,18 +394,31 @@ bubble.BackgroundColor3 = COLOR_STROKE
 bubble.BorderSizePixel = 0
 bubble.AutoButtonColor = false
 bubble.Font = Enum.Font.GothamBold
-bubble.Text = "VH"
 bubble.TextColor3 = COLOR_DARK_TEXT
 bubble.TextSize = 16
+bubble.TextXAlignment = Enum.TextXAlignment.Center
+bubble.TextYAlignment = Enum.TextYAlignment.Center
 bubble.ClipsDescendants = true
 bubble.Visible = false
 bubble.Parent = gui
 makeCorner(bubble, UDim.new(0.5, 0))
 
-bubble.Text = "🐱"
-bubble.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-bubble.BackgroundTransparency = 0
-bubble.TextSize = 24
+-- Icon: dùng ảnh nếu đặt BUBBLE_ICON_IMAGE (rbxassetid://...), không thì dùng chữ "VH".
+-- Emoji (🐱) không hiển thị với font GothamBold nên không dùng làm icon mặc định.
+if BUBBLE_ICON_IMAGE ~= "" then
+    bubble.Text = ""
+    local icon = Instance.new("ImageLabel")
+    icon.Name = "Icon"
+    icon.AnchorPoint = Vector2.new(0.5, 0.5)
+    icon.Position = UDim2.fromScale(0.5, 0.5)
+    icon.Size = UDim2.fromScale(0.7, 0.7)
+    icon.BackgroundTransparency = 1
+    icon.Image = BUBBLE_ICON_IMAGE
+    icon.ScaleType = Enum.ScaleType.Fit
+    icon.Parent = bubble
+else
+    bubble.Text = "VH"
+end
 
 local function centeredWindowPosition()
     return UDim2.new(0.5, -WINDOW_SIZE.X.Offset / 2, 0.5, -WINDOW_SIZE.Y.Offset / 2)
