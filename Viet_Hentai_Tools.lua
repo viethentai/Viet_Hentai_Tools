@@ -87,6 +87,8 @@ local COLOR_LIST = Color3.fromRGB(40, 45, 56)
 
 local flying = false
 local noclip = false
+local flyKey = Enum.KeyCode.F
+local flyCapturing = false
 
 local character, humanoid, root
 local attachment, velocity, orientation
@@ -320,7 +322,7 @@ local SET = {
     reserved = {
         [Enum.KeyCode.W] = true, [Enum.KeyCode.A] = true, [Enum.KeyCode.S] = true,
         [Enum.KeyCode.D] = true, [Enum.KeyCode.E] = true, [Enum.KeyCode.Q] = true,
-        [Enum.KeyCode.F] = true, [Enum.KeyCode.N] = true, [Enum.KeyCode.G] = true,
+        [Enum.KeyCode.N] = true, [Enum.KeyCode.G] = true,
         [Enum.KeyCode.Escape] = true,
     },
 }
@@ -402,11 +404,26 @@ makeCorner(countBox, UDim.new(0, 7))
 local plus = makeButton(flyPage, "Plus", "+",
     UDim2.fromOffset(464, 86), UDim2.fromOffset(44, 38), COLOR_PLUS, 18)
 
-local hint = makeLabel(flyPage, "Hint", "E: lên   Q: xuống   E gần vật: tương tác   RightShift: ẩn/hiện",
+local hint = makeLabel(flyPage, "Hint", "E: lên   Q: xuống   E gần vật: tương tác   " .. flyKey.Name .. ": bay   RightShift: ẩn/hiện",
     UDim2.fromOffset(12, 140), UDim2.fromOffset(496, 22), 11)
 hint.Font = Enum.Font.Gotham
 hint.TextColor3 = COLOR_HINT
 hint.TextXAlignment = Enum.TextXAlignment.Center
+
+-- Nút gán phím bay (mặc định F)
+local flyKeyBtn = makeButton(flyPage, "FlyKeybind", "",
+    UDim2.fromOffset(12, 170), UDim2.fromOffset(496, 34), COLOR_TAB_OFF, 12)
+
+local function refreshFlyKeyButton()
+    flyKeyBtn.Text = "PHÍM BAY: " .. flyKey.Name .. (flyCapturing and "  (nhấn phím mới...)" or "")
+    flyKeyBtn.BackgroundColor3 = flyCapturing and COLOR_CLOSE or COLOR_TAB_OFF
+end
+refreshFlyKeyButton()
+
+flyKeyBtn.Activated:Connect(function()
+    flyCapturing = true
+    refreshFlyKeyButton()
+end)
 
 local bubble = Instance.new("TextButton")
 bubble.Name = "Bubble"
@@ -5018,7 +5035,7 @@ function SET.refresh()
     SET.windowKeyBtn.Text = "PHÍM MỞ/ĐÓNG POPUP: " .. SET.windowKey.Name
         .. (SET.capturing and "  (nhấn phím mới...)" or "")
     SET.windowKeyBtn.BackgroundColor3 = SET.capturing and COLOR_CLOSE or COLOR_MINUS
-    hint.Text = "E: lên   Q: xuống   E gần vật: tương tác   " .. SET.windowKey.Name .. ": ẩn/hiện"
+    hint.Text = "E: lên   Q: xuống   E gần vật: tương tác   " .. flyKey.Name .. ": bay   " .. SET.windowKey.Name .. ": ẩn/hiện"
 end
 
 ;(function()
@@ -5298,7 +5315,8 @@ trackConnection(UserInputService.InputBegan:Connect(function(input, processed)
         elseif input.KeyCode ~= Enum.KeyCode.Unknown
             and not SET.reserved[input.KeyCode]
             and input.KeyCode ~= FC.key
-            and input.KeyCode ~= Aim.ToggleKey then
+            and input.KeyCode ~= Aim.ToggleKey
+            and input.KeyCode ~= flyKey then
             SET.windowKey = input.KeyCode
             SET.setStatus("Đã gán phím popup: " .. SET.windowKey.Name)
         else
@@ -5315,7 +5333,8 @@ trackConnection(UserInputService.InputBegan:Connect(function(input, processed)
         elseif input.KeyCode ~= Enum.KeyCode.Unknown
             and not SET.reserved[input.KeyCode]
             and input.KeyCode ~= FC.key
-            and input.KeyCode ~= SET.windowKey then
+            and input.KeyCode ~= SET.windowKey
+            and input.KeyCode ~= flyKey then
             Aim.ToggleKey = input.KeyCode
             Aim.setStatus("Đã gán phím " .. Aim.ToggleKey.Name .. " để bật/tắt Aim Assist.")
         else
@@ -5340,7 +5359,6 @@ trackConnection(UserInputService.InputBegan:Connect(function(input, processed)
             [Enum.KeyCode.D] = true,
             [Enum.KeyCode.E] = true,
             [Enum.KeyCode.Q] = true,
-            [Enum.KeyCode.F] = true,
             [Enum.KeyCode.N] = true,
             [Enum.KeyCode.G] = true,
         }
@@ -5348,7 +5366,8 @@ trackConnection(UserInputService.InputBegan:Connect(function(input, processed)
         if input.KeyCode ~= Enum.KeyCode.Unknown
             and not reservedKeys[input.KeyCode]
             and input.KeyCode ~= SET.windowKey
-            and input.KeyCode ~= Aim.ToggleKey then
+            and input.KeyCode ~= Aim.ToggleKey
+            and input.KeyCode ~= flyKey then
             FC.key = input.KeyCode
             FC.capturing = false
             FC.refreshKeybind()
@@ -5356,6 +5375,24 @@ trackConnection(UserInputService.InputBegan:Connect(function(input, processed)
         else
             setTeleportStatus("Phím này đang được dùng cho chức năng khác. Hãy chọn phím khác.")
         end
+        return
+    end
+
+    if flyCapturing and input.UserInputType == Enum.UserInputType.Keyboard then
+        flyCapturing = false
+        if input.KeyCode == Enum.KeyCode.Escape then
+            hint.Text = "Đã hủy gán phím bay."
+        elseif input.KeyCode ~= Enum.KeyCode.Unknown
+            and not SET.reserved[input.KeyCode]
+            and input.KeyCode ~= FC.key
+            and input.KeyCode ~= Aim.ToggleKey
+            and input.KeyCode ~= SET.windowKey then
+            flyKey = input.KeyCode
+            hint.Text = "Đã gán phím bay: " .. flyKey.Name
+        else
+            hint.Text = "Phím này đang dùng cho chức năng khác. Hãy chọn phím khác."
+        end
+        refreshFlyKeyButton()
         return
     end
 
@@ -5370,7 +5407,7 @@ trackConnection(UserInputService.InputBegan:Connect(function(input, processed)
 
     if input.KeyCode == FC.key then
         toggleFreecam()
-    elseif input.KeyCode == Enum.KeyCode.F then
+    elseif input.KeyCode == flyKey then
         toggleFlight()
     elseif input.KeyCode == Enum.KeyCode.N then
         toggleNoclip()
@@ -6176,6 +6213,7 @@ function SET.build()
         antiAfk = PLAYER_TAB.antiAfk,
         windowKey = SET.windowKey.Name,
         freecamKey = FC.key.Name,
+        flyKey = flyKey.Name,
         freecamSpeed = FC.speedBox.Text,
         firstPerson = ZM.firstPerson,
         maxZoom = ZM.customMax,
@@ -6219,6 +6257,10 @@ function SET.applyConfig(data)
     if type(data.freecamKey) == "string" and Enum.KeyCode[data.freecamKey] then
         FC.key = Enum.KeyCode[data.freecamKey]
         FC.refreshKeybind()
+    end
+    if type(data.flyKey) == "string" and Enum.KeyCode[data.flyKey] then
+        flyKey = Enum.KeyCode[data.flyKey]
+        refreshFlyKeyButton()
     end
     if data.freecamSpeed ~= nil then
         FC.speedBox.Text = tostring(data.freecamSpeed)
