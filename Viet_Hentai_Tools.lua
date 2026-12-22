@@ -61,7 +61,6 @@ local PROMPT_SEARCH_RADIUS = 32
 
 local WINDOW_SIZE = UDim2.fromOffset(520, 506)
 local BUBBLE_SIZE = UDim2.fromOffset(52, 52)
-local BUBBLE_ICON_IMAGE = "" -- ví dụ: "rbxassetid://123456789"; để trống = hiện chữ "VH"
 local TWEEN_MINIMIZE = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
 local TWEEN_RESTORE = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local TWEEN_CLOSE = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
@@ -301,6 +300,7 @@ main.BorderSizePixel = 0
 main.Active = true
 main.Draggable = true
 main.ClipsDescendants = true
+main.Visible = false
 main.Parent = gui
 makeCorner(main, UDim.new(0, 10))
 
@@ -311,7 +311,6 @@ mainStroke.Parent = main
 
 local title = makeLabel(main, "Title", "Việt Hentai Tools", UDim2.fromOffset(12, 8), UDim2.fromOffset(420, 26), 18)
 
-local minimizeBtn = makeButton(main, "Minimize", "-", UDim2.fromOffset(448, 8), UDim2.fromOffset(30, 26), COLOR_MIN, 16)
 local closeBtn = makeButton(main, "Close", "X", UDim2.fromOffset(482, 8), UDim2.fromOffset(30, 26), COLOR_CLOSE)
 
 local SET = {
@@ -333,9 +332,9 @@ ZM.originalMin = player.CameraMinZoomDistance
 ZM.firstPerson = false
 
 local TABS = { groupBtn = {}, sub = {} }
-TABS.groupBtn.CHARACTER = makeButton(main, "TabCharacter", "CHARACTER", UDim2.fromOffset(14, 44), UDim2.fromOffset(210, 30), COLOR_TAB_OFF, 11)
-TABS.groupBtn.GAME = makeButton(main, "TabGame", "GAME", UDim2.fromOffset(230, 44), UDim2.fromOffset(210, 30), COLOR_TAB_OFF, 11)
-SET.tab = makeButton(main, "TabSetting", "SET", UDim2.fromOffset(448, 44), UDim2.fromOffset(58, 30), COLOR_TAB_OFF, 9)
+TABS.groupBtn.CHARACTER = makeButton(main, "TabCharacter", "CHARACTER", UDim2.fromOffset(14, 44), UDim2.fromOffset(200, 30), COLOR_TAB_OFF, 11)
+TABS.groupBtn.GAME = makeButton(main, "TabGame", "GAME", UDim2.fromOffset(220, 44), UDim2.fromOffset(200, 30), COLOR_TAB_OFF, 11)
+SET.tab = makeButton(main, "TabSetting", "SETTING", UDim2.fromOffset(428, 44), UDim2.fromOffset(78, 30), COLOR_TAB_OFF, 9)
 
 local flyTab = makeButton(main, "TabFly", "FLY", UDim2.fromOffset(14, 84), UDim2.fromOffset(100, 28), COLOR_TAB_OFF, 9)
 local moveTab = makeButton(main, "TabMove", "MOVE", UDim2.fromOffset(120, 84), UDim2.fromOffset(100, 28), COLOR_TAB_OFF, 9)
@@ -345,23 +344,23 @@ local aimTab = makeButton(main, "TabAim", "AIM", UDim2.fromOffset(14, 84), UDim2
 local espTab = makeButton(main, "TabESP", "ESP", UDim2.fromOffset(110, 84), UDim2.fromOffset(90, 28), COLOR_TAB_OFF, 9)
 ZM.tab = makeButton(main, "TabVisual", "VISUAL", UDim2.fromOffset(206, 84), UDim2.fromOffset(90, 28), COLOR_TAB_OFF, 9)
 local serverTab = makeButton(main, "TabServer", "SERVER", UDim2.fromOffset(302, 84), UDim2.fromOffset(90, 28), COLOR_TAB_OFF, 9)
-local systemTab = makeButton(main, "TabSystem", "SYSTEM", UDim2.fromOffset(398, 84), UDim2.fromOffset(90, 28), COLOR_TAB_OFF, 9)
-for _, tab in ipairs({ TABS.groupBtn.CHARACTER, TABS.groupBtn.GAME, SET.tab, flyTab, moveTab, teleportTab, playerTab, aimTab, espTab, ZM.tab, serverTab, systemTab }) do
+for _, tab in ipairs({ TABS.groupBtn.CHARACTER, TABS.groupBtn.GAME, SET.tab, flyTab, moveTab, teleportTab, playerTab, aimTab, espTab, ZM.tab, serverTab }) do
     tab.TextColor3 = COLOR_TEXT
 end
 
 -- Nhóm tab: CHARACTER và GAME, mỗi nhóm có các tab con hiển thị ở hàng dưới
 TABS.groups = {
-    CHARACTER = { "FLY", "MOVE", "TELEPORT", "PLAYER" },
-    GAME = { "AIM", "ESP", "VISUAL", "SERVER", "SYSTEM" },
+    CHARACTER = { "FLY", "MOVE", "TELEPORT", "PLAYER", "COMBAT" },
+    GAME = { "AIM", "ESP", "VISUAL", "SERVER", "FPS" },
 }
 TABS.groupOf = {
     FLY = "CHARACTER", MOVE = "CHARACTER", TELEPORT = "CHARACTER", PLAYER = "CHARACTER",
-    AIM = "GAME", ESP = "GAME", VISUAL = "GAME", SERVER = "GAME", SYSTEM = "GAME",
+    COMBAT = "CHARACTER",
+    AIM = "GAME", ESP = "GAME", VISUAL = "GAME", SERVER = "GAME", FPS = "GAME",
 }
 TABS.sub = {
     FLY = flyTab, MOVE = moveTab, TELEPORT = teleportTab, PLAYER = playerTab,
-    AIM = aimTab, ESP = espTab, VISUAL = ZM.tab, SERVER = serverTab, SYSTEM = systemTab,
+    AIM = aimTab, ESP = espTab, VISUAL = ZM.tab, SERVER = serverTab,
 }
 TABS.current = nil
 
@@ -411,43 +410,64 @@ hint.TextXAlignment = Enum.TextXAlignment.Center
 
 local bubble = Instance.new("TextButton")
 bubble.Name = "Bubble"
-bubble.Position = UDim2.fromOffset(10, 200)
+do
+    local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+    bubble.Position = UDim2.fromOffset(math.floor((viewport.X - BUBBLE_SIZE.X.Offset) / 2), 8)
+end
 bubble.Size = BUBBLE_SIZE
 bubble.BackgroundColor3 = COLOR_STROKE
 bubble.BorderSizePixel = 0
 bubble.AutoButtonColor = false
 bubble.Font = Enum.Font.GothamBold
+bubble.Text = "VH"
 bubble.TextColor3 = COLOR_DARK_TEXT
 bubble.TextSize = 16
-bubble.TextXAlignment = Enum.TextXAlignment.Center
-bubble.TextYAlignment = Enum.TextYAlignment.Center
 bubble.ClipsDescendants = true
-bubble.Visible = false
+bubble.Visible = true
 bubble.Parent = gui
 makeCorner(bubble, UDim.new(0.5, 0))
 
--- Icon: dùng ảnh nếu đặt BUBBLE_ICON_IMAGE (rbxassetid://...), không thì dùng chữ "VH".
--- Emoji (🐱) không hiển thị với font GothamBold nên không dùng làm icon mặc định.
-if BUBBLE_ICON_IMAGE ~= "" then
-    bubble.Text = ""
-    local icon = Instance.new("ImageLabel")
-    icon.Name = "Icon"
-    icon.AnchorPoint = Vector2.new(0.5, 0.5)
-    icon.Position = UDim2.fromScale(0.5, 0.5)
-    icon.Size = UDim2.fromScale(0.7, 0.7)
-    icon.BackgroundTransparency = 1
-    icon.Image = BUBBLE_ICON_IMAGE
-    icon.ScaleType = Enum.ScaleType.Fit
-    icon.Parent = bubble
-else
-    bubble.Text = "VH"
-end
+bubble.Text = ""
+bubble.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+bubble.BackgroundTransparency = 0
+
+local bubbleIcon = Instance.new("ImageLabel")
+bubbleIcon.Name = "BubbleIcon"
+bubbleIcon.Size = UDim2.fromScale(1, 1)
+bubbleIcon.BackgroundTransparency = 1
+local BUBBLE_ICON_ID = "97762580444093"
+bubbleIcon.Image = "rbxassetid://" .. BUBBLE_ICON_ID
+bubbleIcon.ScaleType = Enum.ScaleType.Fit
+bubbleIcon.Parent = bubble
+
+-- Thử lần lượt nhiều định dạng link ảnh; nếu đều không tải được thì hiện emoji dự phòng
+task.spawn(function()
+    local formats = {
+        "rbxassetid://" .. BUBBLE_ICON_ID,
+        "https://www.roblox.com/asset/?id=" .. BUBBLE_ICON_ID,
+        "http://www.roblox.com/asset/?id=" .. BUBBLE_ICON_ID,
+    }
+    for _, link in ipairs(formats) do
+        bubbleIcon.Image = link
+        local waited = 0
+        while waited < 2 and not bubbleIcon.IsLoaded do
+            task.wait(0.2)
+            waited += 0.2
+        end
+        if bubbleIcon.IsLoaded then
+            return
+        end
+    end
+    bubbleIcon.Visible = false
+    bubble.Text = "🐱"
+    bubble.TextSize = 24
+end)
 
 local function centeredWindowPosition()
     return UDim2.new(0.5, -WINDOW_SIZE.X.Offset / 2, 0.5, -WINDOW_SIZE.Y.Offset / 2)
 end
 
-local windowOpen = true
+local windowOpen = false
 local windowBusy = false
 local openPosition = centeredWindowPosition()
 
@@ -3080,111 +3100,301 @@ PLAYER_TAB.page.Parent = main
     PLAYER_TAB.refreshPlayers()
 end)()
 
--- ===== TAB SYSTEM (THÔNG TIN PHIÊN, REJOIN, DESTROY SCRIPT) =====
-local SYSTEM_TAB = {}
-SYSTEM_TAB.page = Instance.new("Frame")
-SYSTEM_TAB.page.Name = "SystemPage"
-SYSTEM_TAB.page.Position = UDim2.fromOffset(0, 120)
-SYSTEM_TAB.page.Size = UDim2.fromOffset(520, 386)
-SYSTEM_TAB.page.BackgroundTransparency = 1
-SYSTEM_TAB.page.Visible = false
-SYSTEM_TAB.page.Parent = main
+-- ===== MODULE MỚI: COMBAT (HITBOX, ANTI-VOID, GOD MODE) / COPY / FPS =====
+local COMBAT = { hitbox = false, hitboxSize = 10, antiVoid = false, godMode = false }
+local hitboxOriginals = setmetatable({}, { __mode = "k" })
+local lastSafeCFrame = nil
+local lastVoidRescue = 0
 
-;(function()
-    local systemPage = SYSTEM_TAB.page
+local combatTab = makeButton(main, "TabCombat", "COMBAT", UDim2.fromOffset(0, 84), UDim2.fromOffset(90, 28), COLOR_TAB_OFF, 9)
+local fpsTab = makeButton(main, "TabFPS", "FPS", UDim2.fromOffset(0, 84), UDim2.fromOffset(90, 28), COLOR_TAB_OFF, 9)
+combatTab.TextColor3 = COLOR_TEXT
+fpsTab.TextColor3 = COLOR_TEXT
 
-    makeLabel(systemPage, "SystemTitle", "HỆ THỐNG & PHIÊN GAME",
-        UDim2.fromOffset(12, 10), UDim2.fromOffset(496, 22), 14)
+TABS.groups.CHARACTER = { "FLY", "MOVE", "TELEPORT", "PLAYER", "COMBAT" }
+TABS.groups.GAME = { "AIM", "ESP", "VISUAL", "SERVER", "FPS" }
+TABS.groupOf.COMBAT = "CHARACTER"
+TABS.groupOf.FPS = "GAME"
+TABS.sub.COMBAT = combatTab
+TABS.sub.FPS = fpsTab
 
-    local infoCard = Instance.new("Frame")
-    infoCard.Name = "SessionInfoCard"
-    infoCard.Position = UDim2.fromOffset(12, 38)
-    infoCard.Size = UDim2.fromOffset(496, 92)
-    infoCard.BackgroundColor3 = COLOR_LIST
-    infoCard.BorderSizePixel = 0
-    infoCard.Parent = systemPage
-    makeCorner(infoCard, UDim.new(0, 8))
+-- ---------- COMBAT PAGE ----------
+local combatPage = Instance.new("Frame")
+combatPage.Name = "CombatPage"
+combatPage.Position = UDim2.fromOffset(0, 120)
+combatPage.Size = UDim2.fromOffset(520, 386)
+combatPage.BackgroundTransparency = 1
+combatPage.Visible = false
+combatPage.Parent = main
 
-    local infoText = makeLabel(infoCard, "SessionInfoText", "",
-        UDim2.fromOffset(12, 8), UDim2.fromOffset(472, 76), 11)
-    infoText.Font = Enum.Font.Gotham
-    infoText.TextWrapped = true
-    infoText.TextYAlignment = Enum.TextYAlignment.Top
+local combatTitle = makeLabel(combatPage, "CombatTitle", "COMBAT & BẢO VỆ", UDim2.fromOffset(12, 8), UDim2.fromOffset(496, 20), 12)
+combatTitle.TextColor3 = COLOR_HINT
 
-    local function updateSessionInfo()
-        local jobIdText = (game.JobId and game.JobId ~= "") and game.JobId or "(Trống / Studio)"
-        infoText.Text = string.format("Game: %s\nPlaceId: %s\nJobId: %s",
-            tostring(gameName), tostring(game.PlaceId), jobIdText)
+local hitboxBtn = makeButton(combatPage, "ToggleHitbox", "HITBOX: OFF", UDim2.fromOffset(12, 34), UDim2.fromOffset(244, 40), COLOR_NOCLIP_OFF, 14)
+local antiVoidBtn = makeButton(combatPage, "ToggleAntiVoid", "ANTI-VOID: OFF", UDim2.fromOffset(264, 34), UDim2.fromOffset(244, 40), COLOR_NOCLIP_OFF, 14)
+local godBtn = makeButton(combatPage, "ToggleGodMode", "GOD MODE: OFF", UDim2.fromOffset(12, 84), UDim2.fromOffset(244, 40), COLOR_NOCLIP_OFF, 14)
+
+local hitboxMinus = makeButton(combatPage, "HitboxMinus", "-", UDim2.fromOffset(12, 136), UDim2.fromOffset(44, 38), COLOR_MINUS, 18)
+local hitboxSizeLabel = makeLabel(combatPage, "HitboxSize", "", UDim2.fromOffset(64, 136), UDim2.fromOffset(392, 38), 13)
+hitboxSizeLabel.BackgroundTransparency = 0
+hitboxSizeLabel.BackgroundColor3 = COLOR_LIST
+hitboxSizeLabel.TextXAlignment = Enum.TextXAlignment.Center
+makeCorner(hitboxSizeLabel, UDim.new(0, 7))
+local hitboxPlus = makeButton(combatPage, "HitboxPlus", "+", UDim2.fromOffset(464, 136), UDim2.fromOffset(44, 38), COLOR_PLUS, 18)
+
+local combatHint = makeLabel(combatPage, "CombatHint",
+    "Hitbox chỉ phóng to người chơi khác. Anti-Void đưa bạn về chỗ đứng gần nhất khi rơi xuống vực.",
+    UDim2.fromOffset(12, 186), UDim2.fromOffset(496, 36), 11)
+combatHint.Font = Enum.Font.Gotham
+combatHint.TextColor3 = COLOR_HINT
+combatHint.TextWrapped = true
+combatHint.TextXAlignment = Enum.TextXAlignment.Center
+combatHint.TextYAlignment = Enum.TextYAlignment.Top
+
+local function refreshCombatButtons()
+    local function paint(btn, label, state)
+        btn.Text = label .. ": " .. (state and "ON" or "OFF")
+        btn.BackgroundColor3 = state and COLOR_FLY_ON or COLOR_NOCLIP_OFF
     end
-    updateSessionInfo()
+    paint(hitboxBtn, "HITBOX", COMBAT.hitbox)
+    paint(antiVoidBtn, "ANTI-VOID", COMBAT.antiVoid)
+    paint(godBtn, "GOD MODE", COMBAT.godMode)
+    hitboxSizeLabel.Text = string.format("Kích thước hitbox: %d studs", COMBAT.hitboxSize)
+end
 
-    local copyJobBtn = makeButton(systemPage, "CopyJobId", "SAO CHÉP JOB ID",
-        UDim2.fromOffset(12, 140), UDim2.fromOffset(496, 36), COLOR_MINUS, 12)
-
-    local rejoinBtn = makeButton(systemPage, "RejoinServer", "REJOIN SERVER",
-        UDim2.fromOffset(12, 186), UDim2.fromOffset(496, 44), COLOR_FLY_OFF, 14)
-
-    local destroyBtn = makeButton(systemPage, "DestroyScript", "DESTROY SCRIPT",
-        UDim2.fromOffset(12, 240), UDim2.fromOffset(496, 44), COLOR_CLOSE, 14)
-
-    local systemStatus = makeLabel(systemPage, "SystemStatus",
-        "Rejoin: vào lại đúng server hiện tại. Destroy Script: tắt mọi chức năng và xóa UI.",
-        UDim2.fromOffset(12, 296), UDim2.fromOffset(496, 56), 10)
-    systemStatus.Font = Enum.Font.Gotham
-    systemStatus.TextColor3 = COLOR_HINT
-    systemStatus.TextWrapped = true
-
-    function SYSTEM_TAB.setStatus(msg)
-        systemStatus.Text = msg
-    end
-
-    copyJobBtn.Activated:Connect(function()
-        updateSessionInfo()
-        local clip = setclipboard or toclipboard or (Clipboard and Clipboard.set)
-        if type(clip) ~= "function" then
-            SYSTEM_TAB.setStatus("Executor không hỗ trợ copy clipboard.")
-            return
-        end
-        local job = (game.JobId and game.JobId ~= "") and game.JobId or tostring(game.PlaceId)
-        local ok, err = pcall(clip, job)
-        if ok then
-            SYSTEM_TAB.setStatus("Đã sao chép: " .. job)
-        else
-            SYSTEM_TAB.setStatus("Không thể sao chép: " .. tostring(err))
-        end
-    end)
-
-    rejoinBtn.Activated:Connect(function()
-        rejoinServer(SYSTEM_TAB.setStatus)
-    end)
-
-    local destroyArmed = false
-    local destroyToken = 0
-
-    destroyBtn.Activated:Connect(function()
-        if not destroyArmed then
-            destroyArmed = true
-            destroyToken += 1
-            local currentToken = destroyToken
-            destroyBtn.Text = "XÁC NHẬN HỦY SCRIPT? (BẤM LẠI)"
-            SYSTEM_TAB.setStatus("Bấm lại DESTROY SCRIPT trong 4 giây để xác nhận gỡ hoàn toàn script.")
-            task.delay(4, function()
-                if destroyArmed and destroyToken == currentToken and not isDestroyed then
-                    destroyArmed = false
-                    destroyBtn.Text = "DESTROY SCRIPT"
-                    SYSTEM_TAB.setStatus("Đã hủy thao tác Destroy Script.")
-                end
+local function restoreHitboxes()
+    for root, data in pairs(hitboxOriginals) do
+        if root and root.Parent then
+            pcall(function()
+                root.Size = data.Size
+                root.Transparency = data.Transparency
+                root.CanCollide = data.CanCollide
             end)
-            return
         end
+        hitboxOriginals[root] = nil
+    end
+end
 
-        if destroyScript then
-            destroyScript(true)
+local function updateHitboxes()
+    local size = Vector3.new(COMBAT.hitboxSize, COMBAT.hitboxSize, COMBAT.hitboxSize)
+    for _, other in ipairs(Players:GetPlayers()) do
+        if other ~= player and other.Character then
+            local root = other.Character:FindFirstChild("HumanoidRootPart")
+            if root then
+                if not hitboxOriginals[root] then
+                    hitboxOriginals[root] = {
+                        Size = root.Size,
+                        Transparency = root.Transparency,
+                        CanCollide = root.CanCollide,
+                    }
+                end
+                root.Size = size
+                root.Transparency = 0.7
+                root.CanCollide = false
+            end
         end
-    end)
+    end
+end
 
-    SYSTEM_TAB.refreshInfo = updateSessionInfo
-end)()
+function COMBAT.setHitbox(state)
+    COMBAT.hitbox = state == true
+    if not COMBAT.hitbox then
+        restoreHitboxes()
+    end
+    refreshCombatButtons()
+end
+
+function COMBAT.setAntiVoid(state)
+    COMBAT.antiVoid = state == true
+    refreshCombatButtons()
+end
+
+function COMBAT.setGodMode(state)
+    COMBAT.godMode = state == true
+    refreshCombatButtons()
+end
+
+function COMBAT.setHitboxSize(value)
+    COMBAT.hitboxSize = math.clamp(math.floor(value + 0.5), 2, 60)
+    refreshCombatButtons()
+end
+
+hitboxBtn.Activated:Connect(function() COMBAT.setHitbox(not COMBAT.hitbox) end)
+antiVoidBtn.Activated:Connect(function() COMBAT.setAntiVoid(not COMBAT.antiVoid) end)
+godBtn.Activated:Connect(function() COMBAT.setGodMode(not COMBAT.godMode) end)
+hitboxMinus.Activated:Connect(function() COMBAT.setHitboxSize(COMBAT.hitboxSize - 2) end)
+hitboxPlus.Activated:Connect(function() COMBAT.setHitboxSize(COMBAT.hitboxSize + 2) end)
+
+trackConnection(player.CharacterAdded:Connect(function()
+    lastSafeCFrame = nil
+end))
+
+local hitboxTimer = 0
+trackConnection(RunService.Heartbeat:Connect(function(dt)
+    if isDestroyed then
+        return
+    end
+
+    if COMBAT.hitbox then
+        hitboxTimer += dt
+        if hitboxTimer >= 0.2 then
+            hitboxTimer = 0
+            pcall(updateHitboxes)
+        end
+    end
+
+    local char = player.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+
+    if COMBAT.godMode and hum and hum.Health > 0 and hum.Health < hum.MaxHealth then
+        hum.Health = hum.MaxHealth
+    end
+
+    if not (hum and root) or FC.enabled then
+        return
+    end
+
+    if hum.FloorMaterial ~= Enum.Material.Air then
+        lastSafeCFrame = root.CFrame
+    end
+
+    if COMBAT.antiVoid and lastSafeCFrame then
+        local inVoid = root.Position.Y < workspace.FallenPartsDestroyHeight + 50
+        local fellTooFar = hum.FloorMaterial == Enum.Material.Air
+            and root.Position.Y < lastSafeCFrame.Position.Y - 150
+        if (inVoid or fellTooFar) and os.clock() - lastVoidRescue > 0.5 then
+            lastVoidRescue = os.clock()
+            pcall(function()
+                root.AssemblyLinearVelocity = Vector3.zero
+                root.CFrame = lastSafeCFrame + Vector3.new(0, 5, 0)
+            end)
+        end
+    end
+end))
+
+refreshCombatButtons()
+
+-- ---------- FPS PAGE ----------
+local fpsPage = Instance.new("Frame")
+fpsPage.Name = "FpsPage"
+fpsPage.Position = UDim2.fromOffset(0, 120)
+fpsPage.Size = UDim2.fromOffset(520, 386)
+fpsPage.BackgroundTransparency = 1
+fpsPage.Visible = false
+fpsPage.Parent = main
+
+local fpsTitle = makeLabel(fpsPage, "FpsTitle", "FPS UNLOCKER & HIỂN THỊ FPS", UDim2.fromOffset(12, 8), UDim2.fromOffset(496, 20), 12)
+fpsTitle.TextColor3 = COLOR_HINT
+
+local fpsUnlockBtn = makeButton(fpsPage, "ToggleFpsUnlock", "FPS UNLOCK: OFF", UDim2.fromOffset(12, 34), UDim2.fromOffset(244, 40), COLOR_NOCLIP_OFF, 14)
+local fpsDisplayBtn = makeButton(fpsPage, "ToggleFpsDisplay", "HIỂN THỊ FPS: OFF", UDim2.fromOffset(264, 34), UDim2.fromOffset(244, 40), COLOR_NOCLIP_OFF, 14)
+
+local fpsReadout = makeLabel(fpsPage, "FpsReadout", "FPS hiện tại: --", UDim2.fromOffset(12, 96), UDim2.fromOffset(496, 40), 22)
+fpsReadout.TextXAlignment = Enum.TextXAlignment.Center
+fpsReadout.TextColor3 = COLOR_FLY_ON
+
+local fpsStatus = makeLabel(fpsPage, "FpsStatus", "", UDim2.fromOffset(12, 150), UDim2.fromOffset(496, 60), 11)
+fpsStatus.Font = Enum.Font.Gotham
+fpsStatus.TextColor3 = COLOR_HINT
+fpsStatus.TextWrapped = true
+fpsStatus.TextXAlignment = Enum.TextXAlignment.Center
+fpsStatus.TextYAlignment = Enum.TextYAlignment.Top
+
+local fpsOverlay = Instance.new("TextLabel")
+fpsOverlay.Name = "FPSDisplay"
+fpsOverlay.AnchorPoint = Vector2.new(0.5, 0)
+fpsOverlay.Position = UDim2.new(0.5, 0, 0, 6)
+fpsOverlay.Size = UDim2.fromOffset(190, 22)
+fpsOverlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+fpsOverlay.BackgroundTransparency = 0.4
+fpsOverlay.BorderSizePixel = 0
+fpsOverlay.Font = Enum.Font.GothamBold
+fpsOverlay.TextSize = 14
+fpsOverlay.TextColor3 = Color3.fromRGB(120, 255, 170)
+fpsOverlay.Text = "FPS: --"
+fpsOverlay.Visible = false
+fpsOverlay.ZIndex = 50
+fpsOverlay.Parent = gui
+makeCorner(fpsOverlay, UDim.new(0, 6))
+
+local FPSM = {
+    unlocked = false,
+    display = false,
+    supported = type(setfpscap) == "function",
+    originalCap = 60,
+}
+do
+    if type(getfpscap) == "function" then
+        local ok, value = pcall(getfpscap)
+        if ok and type(value) == "number" and value > 0 then
+            FPSM.originalCap = value
+        end
+    end
+end
+
+local function refreshFpsButtons()
+    fpsUnlockBtn.Text = "FPS UNLOCK: " .. (FPSM.unlocked and "ON" or "OFF")
+    fpsUnlockBtn.BackgroundColor3 = FPSM.unlocked and COLOR_FLY_ON or COLOR_NOCLIP_OFF
+    fpsDisplayBtn.Text = "HIỂN THỊ FPS: " .. (FPSM.display and "ON" or "OFF")
+    fpsDisplayBtn.BackgroundColor3 = FPSM.display and COLOR_FLY_ON or COLOR_NOCLIP_OFF
+    fpsOverlay.Visible = FPSM.display
+end
+
+function FPSM.setUnlocked(state)
+    if state and not FPSM.supported then
+        FPSM.unlocked = false
+        fpsStatus.Text = "Executor này không hỗ trợ setfpscap nên không thể mở khóa FPS."
+        refreshFpsButtons()
+        return
+    end
+
+    FPSM.unlocked = state == true
+    local target = FPSM.unlocked and 999 or FPSM.originalCap
+    local ok, err = pcall(setfpscap, target)
+    if not ok then
+        FPSM.unlocked = false
+        fpsStatus.Text = "Không đổi được giới hạn FPS: " .. tostring(err)
+    elseif FPSM.unlocked then
+        fpsStatus.Text = "Đã mở khóa giới hạn FPS (999). Tắt để trả về " .. tostring(FPSM.originalCap) .. "."
+    else
+        fpsStatus.Text = "Đã trả giới hạn FPS về " .. tostring(FPSM.originalCap) .. "."
+    end
+    refreshFpsButtons()
+end
+
+function FPSM.setDisplay(state)
+    FPSM.display = state == true
+    refreshFpsButtons()
+end
+
+fpsUnlockBtn.Activated:Connect(function() FPSM.setUnlocked(not FPSM.unlocked) end)
+fpsDisplayBtn.Activated:Connect(function() FPSM.setDisplay(not FPSM.display) end)
+
+local fpsFrames, fpsElapsed = 0, 0
+trackConnection(RunService.RenderStepped:Connect(function(dt)
+    fpsFrames += 1
+    fpsElapsed += dt
+    if fpsElapsed >= 0.5 then
+        local fps = math.floor(fpsFrames / fpsElapsed + 0.5)
+        fpsFrames = 0
+        fpsElapsed = 0
+        local frameMs = fps > 0 and (1000 / fps) or 0
+        fpsOverlay.Text = string.format("FPS: %d  ·  %.1f ms", fps, frameMs)
+        fpsReadout.Text = "FPS hiện tại: " .. tostring(fps)
+    end
+end))
+
+refreshFpsButtons()
+
+local function destroyNewFeatures()
+    COMBAT.setHitbox(false)
+    COMBAT.setAntiVoid(false)
+    COMBAT.setGodMode(false)
+    if FPSM.unlocked then
+        FPSM.setUnlocked(false)
+    end
+end
 
 local function refreshToggles()
     if flying then
@@ -3430,9 +3640,25 @@ function FC.setLocked(locked)
     end
 end
 
+local ESC_CORE_ACTION = "VHT_FreecamEscape"
+local function setFreecamEscapeSink(state)
+    local ContextActionService = game:GetService("ContextActionService")
+    if state then
+        ContextActionService:BindCoreAction(ESC_CORE_ACTION, function(_, inputState)
+            if inputState == Enum.UserInputState.Begin and FC.enabled then
+                task.defer(FC.escapeExit)
+            end
+            return Enum.ContextActionResult.Sink
+        end, false, Enum.KeyCode.Escape)
+    else
+        ContextActionService:UnbindCoreAction(ESC_CORE_ACTION)
+    end
+end
+
 local function stopFreecam(teleportToCamera)
     if not FC.enabled then return end
     FC.enabled = false
+    setFreecamEscapeSink(false)
     if FC.connection then
         FC.connection:Disconnect()
         FC.connection = nil
@@ -3497,6 +3723,7 @@ local function startFreecam()
     end
 
     FC.enabled = true
+    setFreecamEscapeSink(true)
     FC.camera = camera
     FC.oldType = camera.CameraType
     FC.oldSubject = camera.CameraSubject
@@ -3537,6 +3764,37 @@ local function startFreecam()
         FC.position += move * speed * dt
         activeCamera.CFrame = CFrame.new(FC.position) * rotation
     end)
+end
+
+FC.requestStop = function() stopFreecam(false) end
+
+function FC.recoverControls()
+    pcall(function()
+        local playerScripts = player:FindFirstChild("PlayerScripts")
+        local playerModule = playerScripts and playerScripts:FindFirstChild("PlayerModule")
+        if playerModule then
+            require(playerModule):GetControls():Enable()
+        end
+    end)
+
+    local camera = workspace.CurrentCamera
+    local char = player.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if camera then
+        camera.CameraType = Enum.CameraType.Custom
+        if hum then
+            camera.CameraSubject = hum
+        end
+    end
+    UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+    UserInputService.MouseIconEnabled = true
+end
+
+function FC.escapeExit()
+    if FC.enabled then
+        stopFreecam(false)
+    end
+    FC.recoverControls()
 end
 
 local function toggleFreecam()
@@ -4308,7 +4566,39 @@ SET.page.BackgroundTransparency = 1
 SET.page.Visible = false
 SET.page.Parent = main
 
-makeLabel(SET.page, "SettingTitle", "CÀI ĐẶT",
+local function makeSubPage(name)
+    local page = Instance.new("Frame")
+    page.Name = name
+    page.Size = UDim2.fromOffset(520, 386)
+    page.BackgroundTransparency = 1
+    page.Visible = false
+    page.Parent = SET.page
+    return page
+end
+SET.configPage = makeSubPage("ConfigPage")
+SET.infoPage = makeSubPage("InfoPage")
+
+SET.subConfigBtn = makeButton(main, "SubConfig", "CONFIG", UDim2.fromOffset(14, 84), UDim2.fromOffset(250, 28), COLOR_TAB_ON, 9)
+SET.subInfoBtn = makeButton(main, "SubInfo", "INFO", UDim2.fromOffset(270, 84), UDim2.fromOffset(236, 28), COLOR_TAB_OFF, 9)
+SET.subConfigBtn.TextColor3 = COLOR_TEXT
+SET.subInfoBtn.TextColor3 = COLOR_TEXT
+SET.subConfigBtn.Visible = false
+SET.subInfoBtn.Visible = false
+
+function SET.showSub(name)
+    SET.configPage.Visible = name == "CONFIG"
+    SET.infoPage.Visible = name == "INFO"
+    SET.subConfigBtn.BackgroundColor3 = name == "CONFIG" and COLOR_TAB_ON or COLOR_TAB_OFF
+    SET.subInfoBtn.BackgroundColor3 = name == "INFO" and COLOR_TAB_ON or COLOR_TAB_OFF
+    if name == "INFO" and SET.onInfoShown then
+        SET.onInfoShown()
+    end
+end
+SET.subConfigBtn.Activated:Connect(function() SET.showSub("CONFIG") end)
+SET.subInfoBtn.Activated:Connect(function() SET.showSub("INFO") end)
+SET.showSub("CONFIG")
+
+makeLabel(SET.configPage, "SettingTitle", "CẤU HÌNH",
     UDim2.fromOffset(12, 10), UDim2.fromOffset(496, 22), 15)
 
 SET.configNameBox = Instance.new("TextBox")
@@ -4323,13 +4613,13 @@ SET.configNameBox.PlaceholderText = "Tên cấu hình..."
 SET.configNameBox.ClearTextOnFocus = false
 SET.configNameBox.TextColor3 = Color3.fromRGB(25, 30, 35)
 SET.configNameBox.TextSize = 13
-SET.configNameBox.Parent = SET.page
+SET.configNameBox.Parent = SET.configPage
 makeCorner(SET.configNameBox, UDim.new(0, 7))
 
-SET.saveBtn = makeButton(SET.page, "SaveConfig", "LƯU CẤU HÌNH",
+SET.saveBtn = makeButton(SET.configPage, "SaveConfig", "LƯU CẤU HÌNH",
     UDim2.fromOffset(352, 36), UDim2.fromOffset(156, 34), COLOR_PLUS, 12)
 
-makeLabel(SET.page, "ProfilesLabel", "CẤU HÌNH ĐÃ LƯU — bấm TẢI để áp dụng",
+makeLabel(SET.configPage, "ProfilesLabel", "CẤU HÌNH ĐÃ LƯU — bấm TẢI để áp dụng",
     UDim2.fromOffset(12, 78), UDim2.fromOffset(496, 18), 10).TextColor3 = COLOR_HINT
 
 SET.profileList = Instance.new("ScrollingFrame")
@@ -4341,7 +4631,7 @@ SET.profileList.BorderSizePixel = 0
 SET.profileList.CanvasSize = UDim2.new(0, 0, 0, 0)
 SET.profileList.AutomaticCanvasSize = Enum.AutomaticSize.Y
 SET.profileList.ScrollBarThickness = 5
-SET.profileList.Parent = SET.page
+SET.profileList.Parent = SET.configPage
 makeCorner(SET.profileList, UDim.new(0, 8))
 
 local profileLayout = Instance.new("UIListLayout")
@@ -4363,18 +4653,362 @@ profileEmpty.Font = Enum.Font.Gotham
 profileEmpty.TextColor3 = COLOR_HINT
 profileEmpty.TextXAlignment = Enum.TextXAlignment.Center
 
-SET.windowKeyBtn = makeButton(SET.page, "WindowKeyBind", "",
+SET.windowKeyBtn = makeButton(SET.configPage, "WindowKeyBind", "",
     UDim2.fromOffset(12, 260), UDim2.fromOffset(496, 32), COLOR_MINUS, 12)
 
-SET.themeBtn = makeButton(SET.page, "ThemeButton", "ĐỔI THEME: MẶC ĐỊNH",
-    UDim2.fromOffset(12, 298), UDim2.fromOffset(496, 30), COLOR_NOCLIP_OFF, 12)
+SET.themeBtn = makeButton(SET.configPage, "ThemeButton", "ĐỔI THEME: MẶC ĐỊNH",
+    UDim2.fromOffset(12, 298), UDim2.fromOffset(244, 30), COLOR_NOCLIP_OFF, 12)
 
-SET.statusLabel = makeLabel(SET.page, "SettingStatus",
+SET.statusLabel = makeLabel(SET.configPage, "SettingStatus",
     "Cấu hình tự động tải khi mở script; cấu hình có tên được lưu riêng.",
     UDim2.fromOffset(12, 336), UDim2.fromOffset(496, 44), 10)
 SET.statusLabel.Font = Enum.Font.Gotham
 SET.statusLabel.TextColor3 = COLOR_HINT
 SET.statusLabel.TextWrapped = true
+
+-- ===== BẢNG XẾP HẠNG (GIỮ TAB ĐỂ XEM, ĐỌC TỪ leaderstats CỦA GAME) =====
+local lbFrame = Instance.new("Frame")
+lbFrame.Name = "LeaderboardOverlay"
+lbFrame.AnchorPoint = Vector2.new(0.5, 0)
+lbFrame.Position = UDim2.new(0.5, 0, 0, 60)
+lbFrame.Size = UDim2.fromOffset(480, 360)
+lbFrame.BackgroundColor3 = COLOR_BG
+lbFrame.BorderSizePixel = 0
+lbFrame.Visible = false
+lbFrame.ZIndex = 40
+lbFrame.Parent = gui
+makeCorner(lbFrame, UDim.new(0, 10))
+
+local lbStroke = Instance.new("UIStroke")
+lbStroke.Color = COLOR_STROKE
+lbStroke.Thickness = 1.5
+lbStroke.Parent = lbFrame
+
+local lbTitle = makeLabel(lbFrame, "LbTitle", "BẢNG XẾP HẠNG", UDim2.fromOffset(12, 8), UDim2.fromOffset(456, 20), 13)
+lbTitle.TextXAlignment = Enum.TextXAlignment.Center
+
+local lbHeader = Instance.new("Frame")
+lbHeader.Name = "LbHeader"
+lbHeader.Position = UDim2.fromOffset(12, 34)
+lbHeader.Size = UDim2.fromOffset(456, 24)
+lbHeader.BackgroundColor3 = COLOR_ROW
+lbHeader.BorderSizePixel = 0
+lbHeader.Parent = lbFrame
+makeCorner(lbHeader, UDim.new(0, 6))
+
+local lbScroll = Instance.new("ScrollingFrame")
+lbScroll.Name = "LbRows"
+lbScroll.Position = UDim2.fromOffset(12, 62)
+lbScroll.Size = UDim2.fromOffset(456, 286)
+lbScroll.BackgroundTransparency = 1
+lbScroll.BorderSizePixel = 0
+lbScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+lbScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+lbScroll.ScrollBarThickness = 4
+lbScroll.Parent = lbFrame
+
+local lbLayout = Instance.new("UIListLayout")
+lbLayout.SortOrder = Enum.SortOrder.LayoutOrder
+lbLayout.Padding = UDim.new(0, 3)
+lbLayout.Parent = lbScroll
+
+local function formatStatValue(v)
+    if type(v) ~= "number" then
+        return tostring(v)
+    end
+    if v ~= math.floor(v) then
+        return string.format("%.2f", v)
+    end
+    local digits = string.format("%.0f", math.abs(v))
+    digits = digits:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+    digits = digits:gsub("^,", "")
+    return (v < 0 and "-" or "") .. digits
+end
+
+local function renderLeaderboard()
+    for _, child in ipairs(lbScroll:GetChildren()) do
+        if child:IsA("Frame") then
+            child:Destroy()
+        end
+    end
+    for _, child in ipairs(lbHeader:GetChildren()) do
+        if child:IsA("TextLabel") then
+            child:Destroy()
+        end
+    end
+
+    local columns, seen, rows = {}, {}, {}
+    for _, otherPlayer in ipairs(Players:GetPlayers()) do
+        local values = {}
+        local folder = otherPlayer:FindFirstChild("leaderstats")
+        if folder then
+            for _, stat in ipairs(folder:GetChildren()) do
+                if stat:IsA("ValueBase") then
+                    values[stat.Name] = stat.Value
+                    if not seen[stat.Name] then
+                        seen[stat.Name] = true
+                        table.insert(columns, stat.Name)
+                    end
+                end
+            end
+        end
+        table.insert(rows, { player = otherPlayer, values = values })
+    end
+
+    -- Sắp xếp theo cột đầu tiên (giảm dần), cột đầu không phải số thì sắp theo tên
+    local firstColumn = columns[1]
+    local function sortKey(row)
+        local v = firstColumn and row.values[firstColumn]
+        return type(v) == "number" and v or -math.huge
+    end
+    table.sort(rows, function(a, b)
+        local ka, kb = sortKey(a), sortKey(b)
+        if ka ~= kb then
+            return ka > kb
+        end
+        return string.lower(a.player.DisplayName) < string.lower(b.player.DisplayName)
+    end)
+
+    local nameWidth = 170
+    local statCount = #columns
+    local colWidth = statCount > 0 and math.clamp(math.floor(270 / statCount), 60, 140) or 0
+    local function statX(index)
+        return nameWidth + (index - 1) * colWidth
+    end
+
+    lbTitle.Text = statCount > 0 and "BẢNG XẾP HẠNG" or "BẢNG XẾP HẠNG (game không có leaderstats)"
+
+    local function headerLabel(name, x, width, text, align)
+        local label = makeLabel(lbHeader, name, text, UDim2.fromOffset(x, 0), UDim2.fromOffset(width, 24), 11)
+        label.TextColor3 = COLOR_HINT
+        label.TextXAlignment = align
+        return label
+    end
+    headerLabel("HdrName", 10, nameWidth - 12, "Tên", Enum.TextXAlignment.Left)
+    for index, col in ipairs(columns) do
+        headerLabel("Hdr_" .. col, statX(index), colWidth - 8, col, Enum.TextXAlignment.Right)
+    end
+
+    for index, row in ipairs(rows) do
+        local rowFrame = Instance.new("Frame")
+        rowFrame.Name = "Row_" .. row.player.Name
+        rowFrame.Size = UDim2.new(1, -4, 0, 24)
+        rowFrame.BackgroundColor3 = row.player == player and COLOR_CURRENT or COLOR_ROW
+        rowFrame.BorderSizePixel = 0
+        rowFrame.LayoutOrder = index
+        rowFrame.Parent = lbScroll
+        makeCorner(rowFrame, UDim.new(0, 6))
+
+        local function cell(name, x, width, text, align)
+            local label = makeLabel(rowFrame, name, text, UDim2.fromOffset(x, 0), UDim2.fromOffset(width, 24), 11)
+            label.Font = Enum.Font.Gotham
+            label.TextXAlignment = align
+            return label
+        end
+
+        cell("Name", 8, nameWidth - 12, row.player.DisplayName, Enum.TextXAlignment.Left)
+        for cIndex, col in ipairs(columns) do
+            local v = row.values[col]
+            cell("Col_" .. col, statX(cIndex), colWidth - 8,
+                v ~= nil and formatStatValue(v) or "—", Enum.TextXAlignment.Right)
+        end
+    end
+end
+
+trackConnection(UserInputService.InputBegan:Connect(function(input)
+    if input.KeyCode == Enum.KeyCode.Tab and not UserInputService:GetFocusedTextBox() then
+        lbFrame.Visible = true
+        renderLeaderboard()
+    end
+end))
+
+trackConnection(UserInputService.InputEnded:Connect(function(input)
+    if input.KeyCode == Enum.KeyCode.Tab then
+        lbFrame.Visible = false
+    end
+end))
+
+task.spawn(function()
+    while not isDestroyed and gui.Parent do
+        if lbFrame.Visible then
+            renderLeaderboard()
+        end
+        task.wait(0.5)
+    end
+end)
+
+-- ===== HỆ THỐNG (CHUYỂN TỪ TAB SYSTEM SANG SETTING) =====
+local SYSTEM_TAB = {}
+SYSTEM_TAB.page = Instance.new("Frame")
+SYSTEM_TAB.page.Name = "SystemSection"
+SYSTEM_TAB.page.Position = UDim2.fromOffset(0, 0)
+SYSTEM_TAB.page.Size = UDim2.fromOffset(520, 386)
+SYSTEM_TAB.page.BackgroundTransparency = 1
+SYSTEM_TAB.page.Parent = SET.infoPage
+
+;(function()
+    local systemPage = SYSTEM_TAB.page
+
+    makeLabel(systemPage, "SystemTitle", "HỆ THỐNG & PHIÊN GAME",
+        UDim2.fromOffset(12, 10), UDim2.fromOffset(496, 22), 14)
+
+    local gameCard = Instance.new("Frame")
+    gameCard.Name = "GameInfoCard"
+    gameCard.Position = UDim2.fromOffset(12, 38)
+    gameCard.Size = UDim2.fromOffset(242, 132)
+    gameCard.BackgroundColor3 = COLOR_LIST
+    gameCard.BorderSizePixel = 0
+    gameCard.Parent = systemPage
+    makeCorner(gameCard, UDim.new(0, 8))
+
+    local infoText = makeLabel(gameCard, "SessionInfoText", "",
+        UDim2.fromOffset(10, 8), UDim2.fromOffset(222, 116), 11)
+    infoText.Font = Enum.Font.Gotham
+    infoText.TextWrapped = true
+    infoText.TextYAlignment = Enum.TextYAlignment.Top
+
+    local playerCard = Instance.new("Frame")
+    playerCard.Name = "PlayerListCard"
+    playerCard.Position = UDim2.fromOffset(266, 38)
+    playerCard.Size = UDim2.fromOffset(242, 132)
+    playerCard.BackgroundColor3 = COLOR_LIST
+    playerCard.BorderSizePixel = 0
+    playerCard.Parent = systemPage
+    makeCorner(playerCard, UDim.new(0, 8))
+
+    local playerTitle = makeLabel(playerCard, "PlayerListTitle", "Người chơi",
+        UDim2.fromOffset(10, 6), UDim2.fromOffset(222, 18), 11)
+    playerTitle.TextColor3 = COLOR_HINT
+
+    local playerScroll = Instance.new("ScrollingFrame")
+    playerScroll.Name = "PlayerList"
+    playerScroll.Position = UDim2.fromOffset(6, 28)
+    playerScroll.Size = UDim2.fromOffset(230, 98)
+    playerScroll.BackgroundTransparency = 1
+    playerScroll.BorderSizePixel = 0
+    playerScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+    playerScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    playerScroll.ScrollBarThickness = 4
+    playerScroll.Parent = playerCard
+
+    local playerLayout = Instance.new("UIListLayout")
+    playerLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    playerLayout.Padding = UDim.new(0, 2)
+    playerLayout.Parent = playerScroll
+
+    local function refreshPlayerList()
+        for _, child in ipairs(playerScroll:GetChildren()) do
+            if child:IsA("TextLabel") then
+                child:Destroy()
+            end
+        end
+
+        local list = Players:GetPlayers()
+        table.sort(list, function(a, b)
+            return string.lower(a.DisplayName) < string.lower(b.DisplayName)
+        end)
+
+        for index, otherPlayer in ipairs(list) do
+            local text = string.format("%s (@%s)", otherPlayer.DisplayName, otherPlayer.Name)
+            if otherPlayer == player then
+                text = text .. " (bạn)"
+            end
+            local row = makeLabel(playerScroll, "P_" .. otherPlayer.Name, text,
+                UDim2.fromOffset(0, 0), UDim2.new(1, -6, 0, 16), 10)
+            row.Font = Enum.Font.Gotham
+            row.LayoutOrder = index
+        end
+        playerTitle.Text = string.format("Người chơi (%d)", #list)
+    end
+
+    local function updateSessionInfo()
+        local jobIdText = (game.JobId and game.JobId ~= "") and game.JobId or "(Trống / Studio)"
+        infoText.Text = string.format("Game: %s\nPlaceId: %s\nJobId: %s",
+            tostring(gameName), tostring(game.PlaceId), jobIdText)
+        refreshPlayerList()
+    end
+    updateSessionInfo()
+    SET.onInfoShown = updateSessionInfo
+
+    trackConnection(Players.PlayerAdded:Connect(function()
+        if not isDestroyed and SET.infoPage.Visible then
+            refreshPlayerList()
+        end
+    end))
+    trackConnection(Players.PlayerRemoving:Connect(function()
+        if not isDestroyed and SET.infoPage.Visible then
+            task.defer(refreshPlayerList)
+        end
+    end))
+
+    local copyJobBtn = makeButton(systemPage, "CopyJobId", "SAO CHÉP JOB ID",
+        UDim2.fromOffset(12, 178), UDim2.fromOffset(496, 34), COLOR_MINUS, 12)
+
+    local rejoinBtn = makeButton(systemPage, "RejoinServer", "REJOIN SERVER",
+        UDim2.fromOffset(12, 218), UDim2.fromOffset(496, 40), COLOR_FLY_OFF, 14)
+
+    local destroyBtn = makeButton(systemPage, "DestroyScript", "DESTROY SCRIPT",
+        UDim2.fromOffset(12, 264), UDim2.fromOffset(496, 40), COLOR_CLOSE, 14)
+
+    local systemStatus = makeLabel(systemPage, "SystemStatus",
+        "Rejoin: vào lại đúng server hiện tại. Destroy Script: tắt mọi chức năng và xóa UI.",
+        UDim2.fromOffset(12, 310), UDim2.fromOffset(496, 66), 10)
+    systemStatus.Font = Enum.Font.Gotham
+    systemStatus.TextColor3 = COLOR_HINT
+    systemStatus.TextWrapped = true
+
+    function SYSTEM_TAB.setStatus(msg)
+        systemStatus.Text = msg
+    end
+
+    copyJobBtn.Activated:Connect(function()
+        updateSessionInfo()
+        local clip = setclipboard or toclipboard or (Clipboard and Clipboard.set)
+        if type(clip) ~= "function" then
+            SYSTEM_TAB.setStatus("Executor không hỗ trợ copy clipboard.")
+            return
+        end
+        local job = (game.JobId and game.JobId ~= "") and game.JobId or tostring(game.PlaceId)
+        local ok, err = pcall(clip, job)
+        if ok then
+            SYSTEM_TAB.setStatus("Đã sao chép: " .. job)
+        else
+            SYSTEM_TAB.setStatus("Không thể sao chép: " .. tostring(err))
+        end
+    end)
+
+    rejoinBtn.Activated:Connect(function()
+        rejoinServer(SYSTEM_TAB.setStatus)
+    end)
+
+    local destroyArmed = false
+    local destroyToken = 0
+
+    destroyBtn.Activated:Connect(function()
+        if not destroyArmed then
+            destroyArmed = true
+            destroyToken += 1
+            local currentToken = destroyToken
+            destroyBtn.Text = "XÁC NHẬN HỦY SCRIPT? (BẤM LẠI)"
+            SYSTEM_TAB.setStatus("Bấm lại DESTROY SCRIPT trong 4 giây để xác nhận gỡ hoàn toàn script.")
+            task.delay(4, function()
+                if destroyArmed and destroyToken == currentToken and not isDestroyed then
+                    destroyArmed = false
+                    destroyBtn.Text = "DESTROY SCRIPT"
+                    SYSTEM_TAB.setStatus("Đã hủy thao tác Destroy Script.")
+                end
+            end)
+            return
+        end
+
+        if destroyScript then
+            destroyScript(true)
+        end
+    end)
+
+    SYSTEM_TAB.refreshInfo = updateSessionInfo
+end)()
+
 
 function SET.setStatus(message)
     SET.statusLabel.Text = message
@@ -4388,7 +5022,9 @@ function SET.refresh()
 end
 
 ;(function()
-    local profilesFile = "VHT_Profiles_" .. tostring(game.PlaceId) .. ".json"
+    -- Một file cấu hình dùng chung cho mọi game
+    local profilesFile = "VHT_Profiles.json"
+    local legacyProfilesFile = "VHT_Profiles_" .. tostring(game.PlaceId) .. ".json"
     local savedProfiles = {}
 
     local function persistProfiles()
@@ -4480,19 +5116,36 @@ end
             return
         end
 
-        local ok, data = pcall(function()
-            if type(fileExists) == "function" and not fileExists(profilesFile) then
-                return {}
-            end
-            return HttpService:JSONDecode(fileRead(profilesFile))
-        end)
-
-        if ok and type(data) == "table" then
-            for name, config in pairs(data) do
-                if type(name) == "string" and type(config) == "table" then
-                    savedProfiles[name] = config
+        local function readProfileFile(path)
+            local ok, data = pcall(function()
+                if type(fileExists) == "function" and not fileExists(path) then
+                    return {}
                 end
+                return HttpService:JSONDecode(fileRead(path))
+            end)
+            if ok and type(data) == "table" then
+                return data
             end
+            return {}
+        end
+
+        for name, config in pairs(readProfileFile(profilesFile)) do
+            if type(name) == "string" and type(config) == "table" then
+                savedProfiles[name] = config
+            end
+        end
+
+        -- Chuyển cấu hình cũ (lưu theo từng game) vào file chung, không ghi đè cấu hình đã có
+        local legacy = readProfileFile(legacyProfilesFile)
+        local migrated = false
+        for name, config in pairs(legacy) do
+            if type(name) == "string" and type(config) == "table" and savedProfiles[name] == nil then
+                savedProfiles[name] = config
+                migrated = true
+            end
+        end
+        if migrated then
+            persistProfiles()
         end
     end
 
@@ -4506,6 +5159,8 @@ end
         SET.setStatus("Đã tải cấu hình: " .. name)
     end
 
+    local pendingOverwrite = nil
+
     function SET.saveProfile()
         local name = SET.configNameBox.Text
         name = name:gsub("^%s+", ""):gsub("%s+$", "")
@@ -4517,6 +5172,19 @@ end
                 name = "Cấu hình " .. tostring(index)
             end
         end
+
+        if savedProfiles[name] and pendingOverwrite ~= name then
+            pendingOverwrite = name
+            SET.setStatus("Cấu hình \"" .. name .. "\" đã tồn tại. Bấm LƯU lần nữa trong 4 giây để ghi đè.")
+            task.delay(4, function()
+                if pendingOverwrite == name then
+                    pendingOverwrite = nil
+                    SET.setStatus("Đã hủy ghi đè cấu hình \"" .. name .. "\".")
+                end
+            end)
+            return
+        end
+        pendingOverwrite = nil
 
         local config = SET.build()
         config.savedAt = os.time()
@@ -4570,8 +5238,11 @@ local function showTab(tabName)
     ESP.Page.Visible = tabName == "ESP"
     ZM.page.Visible = tabName == "VISUAL"
     SERVER.page.Visible = tabName == "SERVER"
-    SYSTEM_TAB.page.Visible = tabName == "SYSTEM"
     SET.page.Visible = tabName == "SETTING"
+    SET.subConfigBtn.Visible = tabName == "SETTING"
+    SET.subInfoBtn.Visible = tabName == "SETTING"
+    combatPage.Visible = tabName == "COMBAT"
+    fpsPage.Visible = tabName == "FPS"
 
     local group = TABS.groupOf[tabName]
     if group ~= TABS.current then
@@ -4591,7 +5262,7 @@ local function showTab(tabName)
         SERVER.load()
     elseif tabName == "PLAYER" then
         PLAYER_TAB.refreshPlayers()
-    elseif tabName == "SYSTEM" and SYSTEM_TAB.refreshInfo then
+    elseif tabName == "SETTING" and SYSTEM_TAB.refreshInfo then
         SYSTEM_TAB.refreshInfo()
     end
 end
@@ -4614,9 +5285,9 @@ aimTab.Activated:Connect(function() showTab("AIM") end)
 espTab.Activated:Connect(function() showTab("ESP") end)
 ZM.tab.Activated:Connect(function() showTab("VISUAL") end)
 serverTab.Activated:Connect(function() showTab("SERVER") end)
-systemTab.Activated:Connect(function() showTab("SYSTEM") end)
+combatTab.Activated:Connect(function() showTab("COMBAT") end)
+fpsTab.Activated:Connect(function() showTab("FPS") end)
 SET.tab.Activated:Connect(function() showTab("SETTING") end)
-minimizeBtn.Activated:Connect(minimizeWindow)
 
 trackConnection(UserInputService.InputBegan:Connect(function(input, processed)
 
@@ -4731,6 +5402,7 @@ destroyScript = function(animate)
     MOVE.stopSpeedMode(true)
     MOVE.destroy()
     PLAYER_TAB.destroy()
+    destroyNewFeatures()
     disconnectAllConnections()
 
     if animate and windowOpen then
@@ -4750,9 +5422,7 @@ destroyScript = function(animate)
     end
 end
 
-closeBtn.Activated:Connect(function()
-    destroyScript(true)
-end)
+closeBtn.Activated:Connect(minimizeWindow)
 
 trackConnection(player.CharacterAdded:Connect(function(newCharacter)
     if FC.enabled then stopFreecam(false) end
@@ -4768,11 +5438,730 @@ trackConnection(player.CharacterAdded:Connect(function(newCharacter)
     MOVE.onSpeedCharacterAdded(newCharacter)
 end))
 
+-- ===== THEME =====
+local THEMES = {
+    {
+        name = "Mặc định",
+        bg = Color3.fromRGB(28, 32, 42), list = Color3.fromRGB(40, 45, 56), row = Color3.fromRGB(50, 56, 70),
+        stroke = Color3.fromRGB(80, 190, 170), text = Color3.fromRGB(240, 245, 250), hint = Color3.fromRGB(150, 160, 175),
+        tabOff = Color3.fromRGB(70, 76, 92), tabOn = Color3.fromRGB(110, 150, 255),
+        current = Color3.fromRGB(90, 96, 110),
+        on = Color3.fromRGB(100, 235, 150), plus = Color3.fromRGB(120, 235, 170),
+        minus = Color3.fromRGB(120, 190, 245), warn = Color3.fromRGB(255, 205, 85),
+        close = Color3.fromRGB(245, 100, 100), off = Color3.fromRGB(150, 155, 165),
+        input = Color3.fromRGB(245, 245, 245), inputText = Color3.fromRGB(25, 30, 35),
+        join = Color3.fromRGB(85, 85, 255), noclipOn = Color3.fromRGB(90, 200, 255),
+    },
+    {
+        name = "Tím đêm",
+        bg = Color3.fromRGB(30, 22, 44), list = Color3.fromRGB(42, 32, 60), row = Color3.fromRGB(56, 44, 78),
+        stroke = Color3.fromRGB(170, 110, 255), text = Color3.fromRGB(240, 235, 250), hint = Color3.fromRGB(170, 155, 190),
+        tabOff = Color3.fromRGB(75, 62, 98), tabOn = Color3.fromRGB(150, 100, 240),
+        current = Color3.fromRGB(88, 70, 118),
+        on = Color3.fromRGB(175, 125, 255), plus = Color3.fromRGB(195, 160, 255),
+        minus = Color3.fromRGB(150, 130, 240), warn = Color3.fromRGB(255, 190, 120),
+        close = Color3.fromRGB(255, 110, 150), off = Color3.fromRGB(120, 110, 140),
+        input = Color3.fromRGB(98, 84, 130), inputText = Color3.fromRGB(255, 255, 255),
+        join = Color3.fromRGB(120, 100, 255), noclipOn = Color3.fromRGB(175, 125, 255),
+    },
+    {
+        name = "Đỏ rượu",
+        bg = Color3.fromRGB(34, 22, 26), list = Color3.fromRGB(48, 30, 36), row = Color3.fromRGB(62, 40, 48),
+        stroke = Color3.fromRGB(230, 90, 110), text = Color3.fromRGB(250, 238, 240), hint = Color3.fromRGB(185, 160, 165),
+        tabOff = Color3.fromRGB(84, 58, 66), tabOn = Color3.fromRGB(200, 70, 95),
+        current = Color3.fromRGB(100, 66, 76),
+        on = Color3.fromRGB(235, 105, 125), plus = Color3.fromRGB(245, 140, 155),
+        minus = Color3.fromRGB(240, 130, 100), warn = Color3.fromRGB(255, 200, 110),
+        close = Color3.fromRGB(255, 80, 100), off = Color3.fromRGB(130, 115, 120),
+        input = Color3.fromRGB(116, 74, 86), inputText = Color3.fromRGB(255, 255, 255),
+        join = Color3.fromRGB(200, 70, 95), noclipOn = Color3.fromRGB(235, 105, 125),
+    },
+    {
+        name = "Xanh biển",
+        bg = Color3.fromRGB(16, 28, 44), list = Color3.fromRGB(24, 40, 60), row = Color3.fromRGB(32, 52, 76),
+        stroke = Color3.fromRGB(90, 200, 255), text = Color3.fromRGB(235, 245, 255), hint = Color3.fromRGB(150, 175, 195),
+        tabOff = Color3.fromRGB(50, 70, 95), tabOn = Color3.fromRGB(60, 130, 220),
+        current = Color3.fromRGB(50, 74, 102),
+        on = Color3.fromRGB(90, 195, 255), plus = Color3.fromRGB(125, 210, 255),
+        minus = Color3.fromRGB(80, 170, 240), warn = Color3.fromRGB(255, 215, 100),
+        close = Color3.fromRGB(255, 110, 110), off = Color3.fromRGB(120, 140, 160),
+        input = Color3.fromRGB(60, 92, 128), inputText = Color3.fromRGB(255, 255, 255),
+        join = Color3.fromRGB(60, 130, 220), noclipOn = Color3.fromRGB(90, 195, 255),
+    },
+    {
+        name = "Sáng",
+        bg = Color3.fromRGB(240, 242, 246), list = Color3.fromRGB(225, 229, 236), row = Color3.fromRGB(210, 215, 225),
+        stroke = Color3.fromRGB(60, 130, 200), text = Color3.fromRGB(25, 30, 40), hint = Color3.fromRGB(90, 100, 115),
+        tabOff = Color3.fromRGB(190, 196, 208), tabOn = Color3.fromRGB(70, 120, 230),
+        current = Color3.fromRGB(200, 206, 218),
+        on = Color3.fromRGB(60, 120, 230), plus = Color3.fromRGB(80, 140, 235),
+        minus = Color3.fromRGB(50, 110, 200), warn = Color3.fromRGB(230, 160, 40),
+        close = Color3.fromRGB(220, 60, 60), off = Color3.fromRGB(150, 155, 165),
+        input = Color3.fromRGB(245, 245, 245), inputText = Color3.fromRGB(25, 30, 35),
+        join = Color3.fromRGB(70, 120, 230), noclipOn = Color3.fromRGB(60, 120, 230),
+    },
+}
+
+local currentThemeIndex = 1
+local activePalette = THEMES[1]
+
+local function applyThemePalette(theme)
+    local old = {
+        bg = COLOR_BG, list = COLOR_LIST, row = COLOR_ROW, stroke = COLOR_STROKE,
+        text = COLOR_TEXT, hint = COLOR_HINT, tabOff = COLOR_TAB_OFF, tabOn = COLOR_TAB_ON,
+        current = COLOR_CURRENT, on = COLOR_FLY_ON, plus = COLOR_PLUS, minus = COLOR_MINUS,
+        warn = COLOR_MIN, close = COLOR_CLOSE, off = COLOR_NOCLIP_OFF,
+        input = activePalette.input, inputText = activePalette.inputText,
+        join = COLOR_JOIN, noclipOn = COLOR_NOCLIP_ON,
+    }
+
+    COLOR_BG = theme.bg
+    COLOR_LIST = theme.list
+    COLOR_ROW = theme.row
+    COLOR_STROKE = theme.stroke
+    COLOR_TEXT = theme.text
+    COLOR_HINT = theme.hint
+    COLOR_TAB_OFF = theme.tabOff
+    COLOR_TAB_ON = theme.tabOn
+    COLOR_CURRENT = theme.current
+    COLOR_FLY_ON = theme.on
+    COLOR_PLUS = theme.plus
+    COLOR_MINUS = theme.minus
+    COLOR_MIN = theme.warn
+    COLOR_FLY_OFF = theme.warn
+    COLOR_CLOSE = theme.close
+    COLOR_NOCLIP_OFF = theme.off
+    COLOR_JOIN = theme.join
+    COLOR_NOCLIP_ON = theme.noclipOn
+    activePalette = theme
+
+    local function mapBackground(c)
+        if c == old.bg then return theme.bg end
+        if c == old.list then return theme.list end
+        if c == old.row then return theme.row end
+        if c == old.current then return theme.current end
+        if c == old.tabOff then return theme.tabOff end
+        if c == old.tabOn then return theme.tabOn end
+        if c == old.on then return theme.on end
+        if c == old.plus then return theme.plus end
+        if c == old.minus then return theme.minus end
+        if c == old.warn then return theme.warn end
+        if c == old.close then return theme.close end
+        if c == old.off then return theme.off end
+        if c == old.input then return theme.input end
+        if c == old.join then return theme.join end
+        if c == old.noclipOn then return theme.noclipOn end
+        return nil
+    end
+
+    for _, inst in ipairs(gui:GetDescendants()) do
+        if inst:IsA("GuiObject") and inst.BackgroundTransparency < 1 then
+            local newColor = mapBackground(inst.BackgroundColor3)
+            if newColor then
+                inst.BackgroundColor3 = newColor
+            end
+        end
+        if inst:IsA("TextBox") and inst.TextColor3 == old.inputText then
+            inst.TextColor3 = theme.inputText
+        elseif inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox") then
+            if inst.TextColor3 == old.text then
+                inst.TextColor3 = theme.text
+            elseif inst.TextColor3 == old.hint then
+                inst.TextColor3 = theme.hint
+            end
+        end
+        if inst:IsA("UIStroke") and inst.Color == old.stroke then
+            inst.Color = theme.stroke
+        end
+    end
+end
+
+local function setTheme(index)
+    currentThemeIndex = index
+    local theme = THEMES[index]
+    applyThemePalette(theme)
+    SET.themeBtn.Text = "ĐỔI THEME: " .. theme.name:upper()
+end
+
+SET.themeBtn.Activated:Connect(function()
+    local nextIndex = currentThemeIndex % #THEMES + 1
+    setTheme(nextIndex)
+    SET.setStatus("Đã đổi theme: " .. THEMES[nextIndex].name)
+end)
+
+-- ===== NGÔN NGỮ (TIẾNG VIỆT / TIẾNG ANH) =====
+local VI_EN_PAIRS = {
+    {"Hitbox chỉ phóng to người chơi khác. Anti-Void đưa bạn về chỗ đứng gần nhất khi rơi xuống vực.", "Hitbox only enlarges other players. Anti-Void returns you to the nearest safe spot when you fall into the void."},
+    {"HITBOX CHỈ PHÓNG TO NGƯỜI CHƠI KHÁC. ANTI-VOID ĐƯA BẠN VỀ CHỖ ĐỨNG GẦN NHẤT KHI RƠI XUỐNG VỰC.", "HITBOX ONLY ENLARGES OTHER PLAYERS. ANTI-VOID RETURNS YOU TO THE NEAREST SAFE SPOT WHEN YOU FALL INTO THE VOID."},
+    {"Rejoin: vào lại đúng server hiện tại. Destroy Script: tắt mọi chức năng và xóa UI.", "Rejoin: reconnect to this same server. Destroy Script: turn off all features and remove the UI."},
+    {"REJOIN: VÀO LẠI ĐÚNG SERVER HIỆN TẠI. DESTROY SCRIPT: TẮT MỌI CHỨC NĂNG VÀ XÓA UI.", "REJOIN: RECONNECT TO THIS SAME SERVER. DESTROY SCRIPT: TURN OFF ALL FEATURES AND REMOVE THE UI."},
+    {"Walk on Water: đi trên nước. Swim: bơi tự do (Space/E lên, Q/Ctrl xuống).", "Walk on Water: walk on water. Swim: free swim (Space/E up, Q/Ctrl down)."},
+    {"WALK ON WATER: ĐI TRÊN NƯỚC. SWIM: BƠI TỰ DO (SPACE/E LÊN, Q/CTRL XUỐNG).", "WALK ON WATER: WALK ON WATER. SWIM: FREE SWIM (SPACE/E UP, Q/CTRL DOWN)."},
+    {"Zoom: nhập max zoom rồi nhấn ÁP DỤNG. Góc nhìn thứ nhất: kéo zoom về sát.", "Zoom: enter max zoom and press APPLY. First person: pull the zoom in close."},
+    {"ZOOM: NHẬP MAX ZOOM RỒI NHẤN ÁP DỤNG. GÓC NHÌN THỨ NHẤT: KÉO ZOOM VỀ SÁT.", "ZOOM: ENTER MAX ZOOM AND PRESS APPLY. FIRST PERSON: PULL THE ZOOM IN CLOSE."},
+    {"Đã mở khóa góc nhìn thứ nhất: kéo zoom về sát để vào góc nhìn thứ nhất.", "First person unlocked: pull the zoom in close to enter first person."},
+    {"ĐÃ MỞ KHÓA GÓC NHÌN THỨ NHẤT: KÉO ZOOM VỀ SÁT ĐỂ VÀO GÓC NHÌN THỨ NHẤT.", "FIRST PERSON UNLOCKED: PULL THE ZOOM IN CLOSE TO ENTER FIRST PERSON."},
+    {"Inf Jump: nhảy trên không. Bunny Hop: giữ Space để tự nhảy và tăng đà.", "Inf Jump: jump in the air. Bunny Hop: hold Space to auto-jump and build speed."},
+    {"INF JUMP: NHẢY TRÊN KHÔNG. BUNNY HOP: GIỮ SPACE ĐỂ TỰ NHẢY VÀ TĂNG ĐÀ.", "INF JUMP: JUMP IN THE AIR. BUNNY HOP: HOLD SPACE TO AUTO-JUMP AND BUILD SPEED."},
+    {"Free Cam ON | WASD di chuyển, chuột xoay. ESC thoát không tele. Nhấn ", "Free Cam ON | WASD to move, mouse to rotate. ESC exits without teleport. Press "},
+    {"FREE CAM ON | WASD DI CHUYỂN, CHUỘT XOAY. ESC THOÁT KHÔNG TELE. NHẤN ", "FREE CAM ON | WASD TO MOVE, MOUSE TO ROTATE. ESC EXITS WITHOUT TELEPORT. PRESS "},
+    {"Bấm lại DESTROY SCRIPT trong 4 giây để xác nhận gỡ hoàn toàn script.", "Press DESTROY SCRIPT again within 4 seconds to confirm full removal."},
+    {"BẤM LẠI DESTROY SCRIPT TRONG 4 GIÂY ĐỂ XÁC NHẬN GỠ HOÀN TOÀN SCRIPT.", "PRESS DESTROY SCRIPT AGAIN WITHIN 4 SECONDS TO CONFIRM FULL REMOVAL."},
+    {"Cấu hình tự động tải khi mở script; cấu hình có tên được lưu riêng.", "Auto-loads when the script opens; named configs are saved separately."},
+    {"CẤU HÌNH TỰ ĐỘNG TẢI KHI MỞ SCRIPT; CẤU HÌNH CÓ TÊN ĐƯỢC LƯU RIÊNG.", "AUTO-LOADS WHEN THE SCRIPT OPENS; NAMED CONFIGS ARE SAVED SEPARATELY."},
+    {"Executor không hỗ trợ lưu file; điểm chỉ giữ đến khi thoát script.", "Executor does not support file saving; points are kept until the script exits."},
+    {"EXECUTOR KHÔNG HỖ TRỢ LƯU FILE; ĐIỂM CHỈ GIỮ ĐẾN KHI THOÁT SCRIPT.", "EXECUTOR DOES NOT SUPPORT FILE SAVING; POINTS ARE KEPT UNTIL THE SCRIPT EXITS."},
+    {"Executor không hỗ trợ lưu file; cấu hình chỉ giữ trong phiên này.", "Executor does not support file saving; config is kept this session only."},
+    {"EXECUTOR KHÔNG HỖ TRỢ LƯU FILE; CẤU HÌNH CHỈ GIỮ TRONG PHIÊN NÀY.", "EXECUTOR DOES NOT SUPPORT FILE SAVING; CONFIG IS KEPT THIS SESSION ONLY."},
+    {"G: bật/tắt ESP   |   CHECK VẬT CẢN: xanh = nhìn thấy, đỏ = bị che", "G: toggle ESP   |   OCCLUSION CHECK: green = visible, red = blocked"},
+    {"G: BẬT/TẮT ESP   |   CHECK VẬT CẢN: XANH = NHÌN THẤY, ĐỎ = BỊ CHE", "G: TOGGLE ESP   |   OCCLUSION CHECK: GREEN = VISIBLE, RED = BLOCKED"},
+    {"Chưa có điểm nào. Đứng tại vị trí muốn lưu rồi nhấn LƯU VỊ TRÍ.", "No points yet. Stand where you want and press SAVE POSITION."},
+    {"CHƯA CÓ ĐIỂM NÀO. ĐỨNG TẠI VỊ TRÍ MUỐN LƯU RỒI NHẤN LƯU VỊ TRÍ.", "NO POINTS YET. STAND WHERE YOU WANT AND PRESS SAVE POSITION."},
+    {"Phím này đang được dùng cho chức năng khác. Hãy chọn phím khác.", "This key is used by another function. Choose another key."},
+    {"PHÍM NÀY ĐANG ĐƯỢC DÙNG CHO CHỨC NĂNG KHÁC. HÃY CHỌN PHÍM KHÁC.", "THIS KEY IS USED BY ANOTHER FUNCTION. CHOOSE ANOTHER KEY."},
+    {"E: lên   Q: xuống   E gần vật: tương tác   RightShift: ẩn/hiện", "E: up   Q: down   E near object: interact   RightShift: hide/show"},
+    {"E: LÊN   Q: XUỐNG   E GẦN VẬT: TƯƠNG TÁC   RIGHTSHIFT: ẨN/HIỆN", "E: UP   Q: DOWN   E NEAR OBJECT: INTERACT   RIGHTSHIFT: HIDE/SHOW"},
+    {"Executor này không hỗ trợ setfpscap nên không thể mở khóa FPS.", "This executor does not support setfpscap, FPS unlock unavailable."},
+    {"EXECUTOR NÀY KHÔNG HỖ TRỢ SETFPSCAP NÊN KHÔNG THỂ MỞ KHÓA FPS.", "THIS EXECUTOR DOES NOT SUPPORT SETFPSCAP, FPS UNLOCK UNAVAILABLE."},
+    {"Đã tắt Free Cam nhưng không tìm thấy nhân vật để dịch chuyển.", "Free Cam off, but the character was not found to teleport."},
+    {"ĐÃ TẮT FREE CAM NHƯNG KHÔNG TÌM THẤY NHÂN VẬT ĐỂ DỊCH CHUYỂN.", "FREE CAM OFF, BUT THE CHARACTER WAS NOT FOUND TO TELEPORT."},
+    {"Phím này đang dùng cho chức năng khác. Hãy chọn phím khác.", "This key is used by another function. Choose another key."},
+    {"PHÍM NÀY ĐANG DÙNG CHO CHỨC NĂNG KHÁC. HÃY CHỌN PHÍM KHÁC.", "THIS KEY IS USED BY ANOTHER FUNCTION. CHOOSE ANOTHER KEY."},
+    {". Nếu game ghi đè WalkSpeed, script sẽ đặt lại mỗi frame.", ". If the game overrides WalkSpeed, the script resets it every frame."},
+    {". NẾU GAME GHI ĐÈ WALKSPEED, SCRIPT SẼ ĐẶT LẠI MỖI FRAME.", ". IF THE GAME OVERRIDES WALKSPEED, THE SCRIPT RESETS IT EVERY FRAME."},
+    {"Inf Jump ON: có thể nhấn Space nhảy liên tục trên không.", "Inf Jump ON: press Space to keep jumping in the air."},
+    {"INF JUMP ON: CÓ THỂ NHẤN SPACE NHẢY LIÊN TỤC TRÊN KHÔNG.", "INF JUMP ON: PRESS SPACE TO KEEP JUMPING IN THE AIR."},
+    {"Không có API file; điểm sẽ không được lưu sau khi thoát.", "No file API; points won't be saved after exit."},
+    {"KHÔNG CÓ API FILE; ĐIỂM SẼ KHÔNG ĐƯỢC LƯU SAU KHI THOÁT.", "NO FILE API; POINTS WON'T BE SAVED AFTER EXIT."},
+    {"Chọn người chơi bên trên rồi bấm TP để dịch chuyển tới.", "Select a player above and press TP to teleport."},
+    {"CHỌN NGƯỜI CHƠI BÊN TRÊN RỒI BẤM TP ĐỂ DỊCH CHUYỂN TỚI.", "SELECT A PLAYER ABOVE AND PRESS TP TO TELEPORT."},
+    {"Executor không hỗ trợ Drawing API, ESP không khả dụng", "Executor does not support the Drawing API, ESP unavailable"},
+    {"EXECUTOR KHÔNG HỖ TRỢ DRAWING API, ESP KHÔNG KHẢ DỤNG", "EXECUTOR DOES NOT SUPPORT THE DRAWING API, ESP UNAVAILABLE"},
+    {"Chưa có cấu hình nào. Nhập tên rồi bấm LƯU CẤU HÌNH.", "No configs yet. Enter a name and press SAVE CONFIG."},
+    {"CHƯA CÓ CẤU HÌNH NÀO. NHẬP TÊN RỒI BẤM LƯU CẤU HÌNH.", "NO CONFIGS YET. ENTER A NAME AND PRESS SAVE CONFIG."},
+    {" đã tồn tại. Bấm LƯU lần nữa trong 4 giây để ghi đè.", " already exists. Press SAVE again within 4 seconds to overwrite."},
+    {" ĐÃ TỒN TẠI. BẤM LƯU LẦN NỮA TRONG 4 GIÂY ĐỂ GHI ĐÈ.", " ALREADY EXISTS. PRESS SAVE AGAIN WITHIN 4 SECONDS TO OVERWRITE."},
+    {"FULLBRIGHT giúp nhìn rõ bản đồ; NO FOG xóa sương mù.", "FULLBRIGHT makes the map clearer; NO FOG removes fog."},
+    {"FULLBRIGHT GIÚP NHÌN RÕ BẢN ĐỒ; NO FOG XÓA SƯƠNG MÙ.", "FULLBRIGHT MAKES THE MAP CLEARER; NO FOG REMOVES FOG."},
+    {"Đã tắt chế độ tăng tốc và khôi phục tốc độ trước đó.", "Speed boost off and previous speed restored."},
+    {"ĐÃ TẮT CHẾ ĐỘ TĂNG TỐC VÀ KHÔI PHỤC TỐC ĐỘ TRƯỚC ĐÓ.", "SPEED BOOST OFF AND PREVIOUS SPEED RESTORED."},
+    {"Không tìm thấy nhân vật; hãy đợi nhân vật tải xong.", "Character not found; wait for it to load."},
+    {"KHÔNG TÌM THẤY NHÂN VẬT; HÃY ĐỢI NHÂN VẬT TẢI XONG.", "CHARACTER NOT FOUND; WAIT FOR IT TO LOAD."},
+    {"Aim Assist đã chuyển sang mục AIM trong nhóm GAME.", "Aim Assist moved to the AIM tab in GAME group."},
+    {"AIM ASSIST ĐÃ CHUYỂN SANG MỤC AIM TRONG NHÓM GAME.", "AIM ASSIST MOVED TO THE AIM TAB IN GAME GROUP."},
+    {"Chưa tìm thấy Humanoid. Hãy đợi nhân vật tải xong.", "Humanoid not found. Wait for the character to load."},
+    {"CHƯA TÌM THẤY HUMANOID. HÃY ĐỢI NHÂN VẬT TẢI XONG.", "HUMANOID NOT FOUND. WAIT FOR THE CHARACTER TO LOAD."},
+    {"Nhấn một phím để gán bật/tắt Free Cam. ESC để hủy.", "Press a key to bind the Free Cam toggle. ESC to cancel."},
+    {"NHẤN MỘT PHÍM ĐỂ GÁN BẬT/TẮT FREE CAM. ESC ĐỂ HỦY.", "PRESS A KEY TO BIND THE FREE CAM TOGGLE. ESC TO CANCEL."},
+    {"Đã tắt Free Cam và đưa nhân vật tới vị trí camera.", "Free Cam off and the character moved to the camera position."},
+    {"ĐÃ TẮT FREE CAM VÀ ĐƯA NHÂN VẬT TỚI VỊ TRÍ CAMERA.", "FREE CAM OFF AND THE CHARACTER MOVED TO THE CAMERA POSITION."},
+    {"Giá trị không hợp lệ. Hãy nhập số từ 0.1 đến 500.", "Invalid value. Enter a number from 0.1 to 500."},
+    {"GIÁ TRỊ KHÔNG HỢP LỆ. HÃY NHẬP SỐ TỪ 0.1 ĐẾN 500.", "INVALID VALUE. ENTER A NUMBER FROM 0.1 TO 500."},
+    {"Nhấn một phím để bật/tắt Aim Assist. ESC để hủy.", "Press a key to toggle Aim Assist. ESC to cancel."},
+    {"NHẤN MỘT PHÍM ĐỂ BẬT/TẮT AIM ASSIST. ESC ĐỂ HỦY.", "PRESS A KEY TO TOGGLE AIM ASSIST. ESC TO CANCEL."},
+    {"): WASD theo camera, Space/E lên, Q/Ctrl xuống.", "): WASD follows the camera, Space/E up, Q/Ctrl down."},
+    {"): WASD THEO CAMERA, SPACE/E LÊN, Q/CTRL XUỐNG.", "): WASD FOLLOWS THE CAMERA, SPACE/E UP, Q/CTRL DOWN."},
+    {"WASD di chuyển | E lên | Q xuống | Chuột xoay", "WASD move | E up | Q down | Mouse rotate"},
+    {"WASD DI CHUYỂN | E LÊN | Q XUỐNG | CHUỘT XOAY", "WASD MOVE | E UP | Q DOWN | MOUSE ROTATE"},
+    {"Walk on Water ON: có thể đi bộ trên mặt nước.", "Walk on Water ON: you can walk on water."},
+    {"WALK ON WATER ON: CÓ THỂ ĐI BỘ TRÊN MẶT NƯỚC.", "WALK ON WATER ON: YOU CAN WALK ON WATER."},
+    {" một lần. Nếu game tự ghi đè, hãy thử CÁCH 2.", " once. If the game overrides it, try METHOD 2."},
+    {" MỘT LẦN. NẾU GAME TỰ GHI ĐÈ, HÃY THỬ CÁCH 2.", " ONCE. IF THE GAME OVERRIDES IT, TRY METHOD 2."},
+    {"Aim Assist sẵn sàng. Giữ chuột phải để ngắm.", "Aim Assist ready. Hold right mouse to aim."},
+    {"AIM ASSIST SẴN SÀNG. GIỮ CHUỘT PHẢI ĐỂ NGẮM.", "AIM ASSIST READY. HOLD RIGHT MOUSE TO AIM."},
+    {"Chưa tìm thấy nhân vật. Hãy thử bật lại sau.", "Character not found. Try again later."},
+    {"CHƯA TÌM THẤY NHÂN VẬT. HÃY THỬ BẬT LẠI SAU.", "CHARACTER NOT FOUND. TRY AGAIN LATER."},
+    {"Nhấn phím mới để mở/đóng popup (ESC để hủy).", "Press a new key to open/close the popup (ESC to cancel)."},
+    {"NHẤN PHÍM MỚI ĐỂ MỞ/ĐÓNG POPUP (ESC ĐỂ HỦY).", "PRESS A NEW KEY TO OPEN/CLOSE THE POPUP (ESC TO CANCEL)."},
+    {"E: lên   Q: xuống   E gần vật: tương tác   ", "E: up   Q: down   E near object: interact   "},
+    {"E: LÊN   Q: XUỐNG   E GẦN VẬT: TƯƠNG TÁC   ", "E: UP   Q: DOWN   E NEAR OBJECT: INTERACT   "},
+    {"File điểm lưu bị lỗi hoặc không đọc được: ", "Saved points file is corrupted or unreadable: "},
+    {"FILE ĐIỂM LƯU BỊ LỖI HOẶC KHÔNG ĐỌC ĐƯỢC: ", "SAVED POINTS FILE IS CORRUPTED OR UNREADABLE: "},
+    {"Không có người chơi nào khác trong server.", "No other players in the server."},
+    {"KHÔNG CÓ NGƯỜI CHƠI NÀO KHÁC TRONG SERVER.", "NO OTHER PLAYERS IN THE SERVER."},
+    {"BẢNG XẾP HẠNG (game không có leaderstats)", "LEADERBOARD (game has no leaderstats)"},
+    {"BẢNG XẾP HẠNG (GAME KHÔNG CÓ LEADERSTATS)", "LEADERBOARD (GAME HAS NO LEADERSTATS)"},
+    {"DỊCH CHUYỂN TỚI NGƯỜI CHƠI (TP TO PLAYER)", "TELEPORT TO PLAYER (TP)"},
+    {"Tốc độ Bunny Hop không hợp lệ (16 - 200).", "Invalid Bunny Hop speed (16 - 200)."},
+    {"TỐC ĐỘ BUNNY HOP KHÔNG HỢP LỆ (16 - 200).", "INVALID BUNNY HOP SPEED (16 - 200)."},
+    {"Chưa tìm thấy nhân vật để bật Free Cam.", "Character not found to enable Free Cam."},
+    {"CHƯA TÌM THẤY NHÂN VẬT ĐỂ BẬT FREE CAM.", "CHARACTER NOT FOUND TO ENABLE FREE CAM."},
+    {"Không thể lưu: nhân vật chưa tải xong.", "Cannot save: character not loaded yet."},
+    {"KHÔNG THỂ LƯU: NHÂN VẬT CHƯA TẢI XONG.", "CANNOT SAVE: CHARACTER NOT LOADED YET."},
+    {"Kích hoạt: luôn bật khi Aim Assist ON.", "Activate: always on while Aim Assist is ON."},
+    {"KÍCH HOẠT: LUÔN BẬT KHI AIM ASSIST ON.", "ACTIVATE: ALWAYS ON WHILE AIM ASSIST IS ON."},
+    {"Executor không hỗ trợ copy clipboard.", "Executor does not support clipboard copy."},
+    {"EXECUTOR KHÔNG HỖ TRỢ COPY CLIPBOARD.", "EXECUTOR DOES NOT SUPPORT CLIPBOARD COPY."},
+    {" điểm | Tự động lưu theo PlaceId này.", " points | Auto-saved for this PlaceId."},
+    {" ĐIỂM | TỰ ĐỘNG LƯU THEO PLACEID NÀY.", " POINTS | AUTO-SAVED FOR THIS PLACEID."},
+    {"CẤU HÌNH ĐÃ LƯU — bấm TẢI để áp dụng", "SAVED CONFIGS — press LOAD to apply"},
+    {"CẤU HÌNH ĐÃ LƯU — BẤM TẢI ĐỂ ÁP DỤNG", "SAVED CONFIGS — PRESS LOAD TO APPLY"},
+    {"Tốc độ Swim không hợp lệ (10 - 200).", "Invalid Swim speed (10 - 200)."},
+    {"TỐC ĐỘ SWIM KHÔNG HỢP LỆ (10 - 200).", "INVALID SWIM SPEED (10 - 200)."},
+    {"Đang kết nối lại server hiện tại...", "Reconnecting to this server..."},
+    {"ĐANG KẾT NỐI LẠI SERVER HIỆN TẠI...", "RECONNECTING TO THIS SERVER..."},
+    {"Đã khôi phục min zoom gốc của game.", "Original game min zoom restored."},
+    {"ĐÃ KHÔI PHỤC MIN ZOOM GỐC CỦA GAME.", "ORIGINAL GAME MIN ZOOM RESTORED."},
+    {"Executor không hỗ trợ HTTP request", "Executor does not support HTTP requests"},
+    {"EXECUTOR KHÔNG HỖ TRỢ HTTP REQUEST", "EXECUTOR DOES NOT SUPPORT HTTP REQUESTS"},
+    {"Không tìm thấy người chơi phù hợp.", "No matching players found."},
+    {"KHÔNG TÌM THẤY NGƯỜI CHƠI PHÙ HỢP.", "NO MATCHING PLAYERS FOUND."},
+    {"NƯỚC: ĐI TRÊN MẶT NƯỚC & BƠI TỰ DO", "WATER: WALK ON WATER & FREE SWIM"},
+    {"Tìm theo tên hoặc DisplayName...", "Search by name or DisplayName..."},
+    {"TÌM THEO TÊN HOẶC DISPLAYNAME...", "SEARCH BY NAME OR DISPLAYNAME..."},
+    {"Không tìm thấy camera hiện tại.", "Current camera not found."},
+    {"KHÔNG TÌM THẤY CAMERA HIỆN TẠI.", "CURRENT CAMERA NOT FOUND."},
+    {"Nhân vật của bạn chưa sẵn sàng.", "Your character is not ready."},
+    {"NHÂN VẬT CỦA BẠN CHƯA SẴN SÀNG.", "YOUR CHARACTER IS NOT READY."},
+    {"bị giới hạn tốc độ, thử lại sau", "rate limited, try again later"},
+    {"BỊ GIỚI HẠN TỐC ĐỘ, THỬ LẠI SAU", "RATE LIMITED, TRY AGAIN LATER"},
+    {"Đã hủy thao tác Destroy Script.", "Destroy Script cancelled."},
+    {"ĐÃ HỦY THAO TÁC DESTROY SCRIPT.", "DESTROY SCRIPT CANCELLED."},
+    {"Giá trị max zoom không hợp lệ.", "Invalid max zoom value."},
+    {"GIÁ TRỊ MAX ZOOM KHÔNG HỢP LỆ.", "INVALID MAX ZOOM VALUE."},
+    {"Giữ chuột phải để hỗ trợ ngắm.", "Hold right mouse to assist aiming."},
+    {"GIỮ CHUỘT PHẢI ĐỂ HỖ TRỢ NGẮM.", "HOLD RIGHT MOUSE TO ASSIST AIMING."},
+    {"XÁC NHẬN HỦY SCRIPT? (BẤM LẠI)", "CONFIRM DESTROY SCRIPT? (PRESS AGAIN)"},
+    {". Chọn một phương pháp để bật.", ". Choose a method to enable."},
+    {". CHỌN MỘT PHƯƠNG PHÁP ĐỂ BẬT.", ". CHOOSE A METHOD TO ENABLE."},
+    {"Đã mở khóa giới hạn FPS (999).", "FPS cap unlocked (999)."},
+    {"ĐÃ MỞ KHÓA GIỚI HẠN FPS (999).", "FPS CAP UNLOCKED (999)."},
+    {"Không thể ghi file cấu hình: ", "Could not write config file: "},
+    {"KHÔNG THỂ GHI FILE CẤU HÌNH: ", "COULD NOT WRITE CONFIG FILE: "},
+    {"Không đổi được giới hạn FPS: ", "Could not change FPS cap: "},
+    {"KHÔNG ĐỔI ĐƯỢC GIỚI HẠN FPS: ", "COULD NOT CHANGE FPS CAP: "},
+    {"Nhập tốc độ rồi nhấn ÁP DỤNG.", "Enter a speed and press APPLY."},
+    {"NHẬP TỐC ĐỘ RỒI NHẤN ÁP DỤNG.", "ENTER A SPEED AND PRESS APPLY."},
+    {"Không có server nào còn chỗ.", "No servers with room."},
+    {"KHÔNG CÓ SERVER NÀO CÒN CHỖ.", "NO SERVERS WITH ROOM."},
+    {"TỐC ĐỘ DI CHUYỂN (WALKSPEED)", "MOVE SPEED (WALKSPEED)"},
+    {"Tốc độ Bunny Hop (16 - 200):", "Bunny Hop speed (16 - 200):"},
+    {"TỐC ĐỘ BUNNY HOP (16 - 200):", "BUNNY HOP SPEED (16 - 200):"},
+    {"Đang bật · Đã chặn kick AFK ", "On · Blocked AFK kicks: "},
+    {"ĐANG BẬT · ĐÃ CHẶN KICK AFK ", "ON · BLOCKED AFK KICKS: "},
+    {"FPS UNLOCKER & HIỂN THỊ FPS", "FPS UNLOCKER & FPS DISPLAY"},
+    {"Đang tự động ngắm mục tiêu.", "Auto-aiming at target."},
+    {"ĐANG TỰ ĐỘNG NGẮM MỤC TIÊU.", "AUTO-AIMING AT TARGET."},
+    {"Đã hủy gán phím Aim Assist.", "Aim Assist bind cancelled."},
+    {"ĐÃ HỦY GÁN PHÍM AIM ASSIST.", "AIM ASSIST BIND CANCELLED."},
+    {"Đã khôi phục max zoom gốc: ", "Original max zoom restored: "},
+    {"ĐÃ KHÔI PHỤC MAX ZOOM GỐC: ", "ORIGINAL MAX ZOOM RESTORED: "},
+    {"Kích hoạt: giữ chuột phải.", "Activate: hold right mouse."},
+    {"KÍCH HOẠT: GIỮ CHUỘT PHẢI.", "ACTIVATE: HOLD RIGHT MOUSE."},
+    {"Nhập WalkSpeed (0.1 - 500)", "Enter WalkSpeed (0.1 - 500)"},
+    {"NHẬP WALKSPEED (0.1 - 500)", "ENTER WALKSPEED (0.1 - 500)"},
+    {"Số server hiển thị (1-100)", "Servers shown (1-100)"},
+    {"SỐ SERVER HIỂN THỊ (1-100)", "SERVERS SHOWN (1-100)"},
+    {"Đã chuyển sang tiếng Việt.", "Switched to Vietnamese."},
+    {"ĐÃ CHUYỂN SANG TIẾNG VIỆT.", "SWITCHED TO VIETNAMESE."},
+    {"). Giữ Space + di chuyển.", "). Hold Space + move."},
+    {"). GIỮ SPACE + DI CHUYỂN.", "). HOLD SPACE + MOVE."},
+    {"CHỐNG TREO MÁY (ANTI-AFK)", "ANTI-IDLE (ANTI-AFK)"},
+    {"Giá trị không hợp lệ cho ", "Invalid value for "},
+    {"GIÁ TRỊ KHÔNG HỢP LỆ CHO ", "INVALID VALUE FOR "},
+    {"Không thể đặt WalkSpeed: ", "Could not set WalkSpeed: "},
+    {"KHÔNG THỂ ĐẶT WALKSPEED: ", "COULD NOT SET WALKSPEED: "},
+    {"Không tìm thấy cấu hình: ", "Config not found: "},
+    {"KHÔNG TÌM THẤY CẤU HÌNH: ", "CONFIG NOT FOUND: "},
+    {"Người chơi đã rời server.", "Player left the server."},
+    {"NGƯỜI CHƠI ĐÃ RỜI SERVER.", "PLAYER LEFT THE SERVER."},
+    {"Nhập max zoom (ví dụ 400)", "Enter max zoom (e.g. 400)"},
+    {"NHẬP MAX ZOOM (VÍ DỤ 400)", "ENTER MAX ZOOM (E.G. 400)"},
+    {"Đã hủy gán phím Free Cam.", "Free Cam bind cancelled."},
+    {"ĐÃ HỦY GÁN PHÍM FREE CAM.", "FREE CAM BIND CANCELLED."},
+    {"Đã đặt tốc độ Bunny Hop: ", "Bunny Hop speed set: "},
+    {"ĐÃ ĐẶT TỐC ĐỘ BUNNY HOP: ", "BUNNY HOP SPEED SET: "},
+    {"Đã chuyển sang tiếng Anh.", "Switched to English."},
+    {"ĐÃ CHUYỂN SANG TIẾNG ANH.", "SWITCHED TO ENGLISH."},
+    {"Đã lưu tạm trong phiên: ", "Saved for this session only: "},
+    {"ĐÃ LƯU TẠM TRONG PHIÊN: ", "SAVED FOR THIS SESSION ONLY: "},
+    {"Đã hủy ghi đè cấu hình ", "Overwrite cancelled for config "},
+    {"ĐÃ HỦY GHI ĐÈ CẤU HÌNH ", "OVERWRITE CANCELLED FOR CONFIG "},
+    {"Giữ chuột phải để ngắm.", "Hold right mouse to aim."},
+    {"GIỮ CHUỘT PHẢI ĐỂ NGẮM.", "HOLD RIGHT MOUSE TO AIM."},
+    {"NHẢY VÔ HẠN & BUNNY HOP", "INF JUMP & BUNNY HOP"},
+    {"Tên điểm dịch chuyển...", "Teleport point name..."},
+    {"TÊN ĐIỂM DỊCH CHUYỂN...", "TELEPORT POINT NAME..."},
+    {"Tốc độ Swim (10 - 200):", "Swim speed (10 - 200):"},
+    {"TỐC ĐỘ SWIM (10 - 200):", "SWIM SPEED (10 - 200):"},
+    {"(không ghi được file).", "(could not write file)."},
+    {"(KHÔNG GHI ĐƯỢC FILE).", "(COULD NOT WRITE FILE)."},
+    {"để bật/tắt Aim Assist.", "to toggle Aim Assist."},
+    {"ĐỂ BẬT/TẮT AIM ASSIST.", "TO TOGGLE AIM ASSIST."},
+    {"để tắt và dịch chuyển.", "to turn off and teleport."},
+    {"ĐỂ TẮT VÀ DỊCH CHUYỂN.", "TO TURN OFF AND TELEPORT."},
+    {"DỊCH CHUYỂN & FREE CAM", "TELEPORT & FREE CAM"},
+    {"GÓC NHÌN THỨ NHẤT: OFF", "FIRST PERSON: OFF"},
+    {"không đọc được dữ liệu", "could not read data"},
+    {"KHÔNG ĐỌC ĐƯỢC DỮ LIỆU", "COULD NOT READ DATA"},
+    {"Đã hủy gán phím popup.", "Popup key bind cancelled."},
+    {"ĐÃ HỦY GÁN PHÍM POPUP.", "POPUP KEY BIND CANCELLED."},
+    {"chưa spawn trong map.", "not spawned in map yet."},
+    {"CHƯA SPAWN TRONG MAP.", "NOT SPAWNED IN MAP YET."},
+    {" người chơi hiển thị.", " players shown."},
+    {" NGƯỜI CHƠI HIỂN THỊ.", " PLAYERS SHOWN."},
+    {"Bunny Hop ON (tốc độ ", "Bunny Hop ON (speed "},
+    {"BUNNY HOP ON (TỐC ĐỘ ", "BUNNY HOP ON (SPEED "},
+    {"CÁCH 1: ĐẶT WALKSpeed", "METHOD 1: SET WALKSPEED"},
+    {"CÁCH 1: ĐẶT WALKSPEED", "METHOD 1: SET WALKSPEED"},
+    {"CÁCH 2: GIỮ WALKSpeed", "METHOD 2: HOLD WALKSPEED"},
+    {"CÁCH 2: GIỮ WALKSPEED", "METHOD 2: HOLD WALKSPEED"},
+    {"GÓC NHÌN THỨ NHẤT: ON", "FIRST PERSON: ON"},
+    {"HỆ THỐNG & PHIÊN GAME", "SYSTEM & GAME SESSION"},
+    {"Khoảng cách tối thiểu", "Min distance"},
+    {"KHOẢNG CÁCH TỐI THIỂU", "MIN DISTANCE"},
+    {"NHẤN PHÍM MUỐN GÁN...", "PRESS THE KEY TO BIND..."},
+    {"SẮP XẾP: GẦN ĐẦY → ÍT", "SORT: MOST FULL → LEAST"},
+    {"để bật/tắt Free Cam.", "to toggle Free Cam."},
+    {"ĐỂ BẬT/TẮT FREE CAM.", "TO TOGGLE FREE CAM."},
+    {"Dự đoán trước (giây)", "Prediction (seconds)"},
+    {"DỰ ĐOÁN TRƯỚC (GIÂY)", "PREDICTION (SECONDS)"},
+    {"Không thể ghi file: ", "Could not write file: "},
+    {"KHÔNG THỂ GHI FILE: ", "COULD NOT WRITE FILE: "},
+    {"Không thể sao chép: ", "Could not copy: "},
+    {"KHÔNG THỂ SAO CHÉP: ", "COULD NOT COPY: "},
+    {"PHÍM MỞ/ĐÓNG POPUP: ", "POPUP KEY: "},
+    {"Trạng thái: Đang tắt", "Status: Off"},
+    {"TRẠNG THÁI: ĐANG TẮT", "STATUS: OFF"},
+    {"Đang bật giữ tốc độ ", "Holding speed "},
+    {"ĐANG BẬT GIỮ TỐC ĐỘ ", "HOLDING SPEED "},
+    {"Đã cập nhật tốc độ: ", "Speed updated: "},
+    {"ĐÃ CẬP NHẬT TỐC ĐỘ: ", "SPEED UPDATED: "},
+    {"Đã dịch chuyển tới: ", "Teleported to: "},
+    {"ĐÃ DỊCH CHUYỂN TỚI: ", "TELEPORTED TO: "},
+    {"Đã dịch chuyển đến: ", "Teleported to: "},
+    {"ĐÃ DỊCH CHUYỂN ĐẾN: ", "TELEPORTED TO: "},
+    {"Đã đặt tốc độ Swim: ", "Swim speed set: "},
+    {"ĐÃ ĐẶT TỐC ĐỘ SWIM: ", "SWIM SPEED SET: "},
+    {"Kích thước hitbox: ", "Hitbox size: "},
+    {"KÍCH THƯỚC HITBOX: ", "HITBOX SIZE: "},
+    {"SẮP XẾP: ÍT → NHIỀU", "SORT: FEWEST → MOST"},
+    {"Teleport thất bại: ", "Teleport failed: "},
+    {"TELEPORT THẤT BẠI: ", "TELEPORT FAILED: "},
+    {"Đã gán phím popup: ", "Popup key bound: "},
+    {"ĐÃ GÁN PHÍM POPUP: ", "POPUP KEY BOUND: "},
+    {"Đã đặt WalkSpeed = ", "WalkSpeed set to "},
+    {"ĐÃ ĐẶT WALKSPEED = ", "WALKSPEED SET TO "},
+    {"(nhấn phím mới...)", "(press new key...)"},
+    {"(NHẤN PHÍM MỚI...)", "(PRESS NEW KEY...)"},
+    {"(giữ danh sách cũ)", "(keep old list)"},
+    {"(GIỮ DANH SÁCH CŨ)", "(KEEP OLD LIST)"},
+    {"FOV (bán kính, px)", "FOV (radius, px)"},
+    {"FOV (BÁN KÍNH, PX)", "FOV (RADIUS, PX)"},
+    {"KIỂM TRA VẬT CẢN: ", "OCCLUSION CHECK: "},
+    {"Khoảng cách tối đa", "Max distance"},
+    {"KHOẢNG CÁCH TỐI ĐA", "MAX DISTANCE"},
+    {"Kiểm tra vật cản: ", "Occlusion check: "},
+    {"Đã bật FULLBRIGHT.", "FULLBRIGHT on."},
+    {"ĐÃ BẬT FULLBRIGHT.", "FULLBRIGHT ON."},
+    {"Đã lưu mức tốc độ ", "Saved speed level "},
+    {"ĐÃ LƯU MỨC TỐC ĐỘ ", "SAVED SPEED LEVEL "},
+    {"Đã tắt FULLBRIGHT.", "FULLBRIGHT off."},
+    {"ĐÃ TẮT FULLBRIGHT.", "FULLBRIGHT OFF."},
+    {"Ưu tiên mục tiêu: ", "Target priority: "},
+    {"ƯU TIÊN MỤC TIÊU: ", "TARGET PRIORITY: "},
+    {"Rejoin thất bại: ", "Rejoin failed: "},
+    {"REJOIN THẤT BẠI: ", "REJOIN FAILED: "},
+    {"Đã lưu cấu hình: ", "Config saved: "},
+    {"ĐÃ LƯU CẤU HÌNH: ", "CONFIG SAVED: "},
+    {"Đã lưu tạm điểm: ", "Point saved temporarily: "},
+    {"ĐÃ LƯU TẠM ĐIỂM: ", "POINT SAVED TEMPORARILY: "},
+    {"Đã tải cấu hình: ", "Config loaded: "},
+    {"ĐÃ TẢI CẤU HÌNH: ", "CONFIG LOADED: "},
+    {"Đã xóa cấu hình: ", "Config deleted: "},
+    {"ĐÃ XÓA CẤU HÌNH: ", "CONFIG DELETED: "},
+    {"Đã đặt max zoom: ", "Max zoom set: "},
+    {"ĐÃ ĐẶT MAX ZOOM: ", "MAX ZOOM SET: "},
+    {"(Trống / Studio)", "(Empty / Studio)"},
+    {"(TRỐNG / STUDIO)", "(EMPTY / STUDIO)"},
+    {"Free Cam đã tắt.", "Free Cam turned off."},
+    {"FREE CAM ĐÃ TẮT.", "FREE CAM TURNED OFF."},
+    {"Swim ON (tốc độ ", "Swim ON (speed "},
+    {"SWIM ON (TỐC ĐỘ ", "SWIM ON (SPEED "},
+    {"không có dữ liệu", "no data"},
+    {"KHÔNG CÓ DỮ LIỆU", "NO DATA"},
+    {"request thất bại", "request failed"},
+    {"REQUEST THẤT BẠI", "REQUEST FAILED"},
+    {"Đang teleport...", "Teleporting..."},
+    {"ĐANG TELEPORT...", "TELEPORTING..."},
+    {" | Phương pháp: ", " | Method: "},
+    {" | PHƯƠNG PHÁP: ", " | METHOD: "},
+    {"Đối tượng ngắm: ", "Aim target: "},
+    {"ĐỐI TƯỢNG NGẮM: ", "AIM TARGET: "},
+    {"Độ mượt (1 - 30)", "Smoothness (1 - 30)"},
+    {"ĐỘ MƯỢT (1 - 30)", "SMOOTHNESS (1 - 30)"},
+    {" server gần đầy", " server nearly full"},
+    {" SERVER GẦN ĐẦY", " SERVER NEARLY FULL"},
+    {"Bỏ qua đồng đội", "Ignore teammates"},
+    {"BỎ QUA ĐỒNG ĐỘI", "IGNORE TEAMMATES"},
+    {"COMBAT & BẢO VỆ", "COMBAT & PROTECTION"},
+    {"DI CHUYỂN & BAY", "MOVE & FLY"},
+    {" server còn chỗ", " servers with room"},
+    {" SERVER CÒN CHỖ", " SERVERS WITH ROOM"},
+    {"PHÍM FREE CAM: ", "FREE CAM KEY: "},
+    {"SAO CHÉP JOB ID", "COPY JOB ID"},
+    {"Tên cấu hình...", "Config name..."},
+    {"TÊN CẤU HÌNH...", "CONFIG NAME..."},
+    {"Tốc độ free cam", "Free cam speed"},
+    {"TỐC ĐỘ FREE CAM", "FREE CAM SPEED"},
+    {"(nhấn phím...)", "(press key...)"},
+    {"(NHẤN PHÍM...)", "(PRESS KEY...)"},
+    {"FPS hiện tại: ", "Current FPS: "},
+    {"FPS HIỆN TẠI: ", "CURRENT FPS: "},
+    {"GIỮ CHUỘT PHẢI", "HOLD RIGHT MOUSE"},
+    {"HIỂN THỊ FPS: ", "SHOW FPS: "},
+    {"PHÍM BẬT/TẮT: ", "TOGGLE KEY: "},
+    {"Teleport lỗi: ", "Teleport error: "},
+    {"TELEPORT LỖI: ", "TELEPORT ERROR: "},
+    {"Vùng chết (px)", "Dead zone (px)"},
+    {"VÙNG CHẾT (PX)", "DEAD ZONE (PX)"},
+    {"quét chưa đủ: ", "scan incomplete: "},
+    {"QUÉT CHƯA ĐỦ: ", "SCAN INCOMPLETE: "},
+    {"Đang hiển thị ", "Showing "},
+    {"ĐANG HIỂN THỊ ", "SHOWING "},
+    {"Đã bật NO FOG.", "NO FOG on."},
+    {"ĐÃ BẬT NO FOG.", "NO FOG ON."},
+    {"Tắt để trả về ", "Turn off to restore "},
+    {"TẮT ĐỂ TRẢ VỀ ", "TURN OFF TO RESTORE "},
+    {"Đã tắt NO FOG.", "NO FOG off."},
+    {"ĐÃ TẮT NO FOG.", "NO FOG OFF."},
+    {"Đã đổi theme: ", "Theme changed: "},
+    {"ĐÃ ĐỔI THEME: ", "THEME CHANGED: "},
+    {"BẢNG XẾP HẠNG", "LEADERBOARD"},
+    {"CHECK VẬT CẢN", "OCCLUSION CHECK"},
+    {"Giữ WalkSpeed", "Hold WalkSpeed"},
+    {"GIỮ WALKSPEED", "HOLD WALKSPEED"},
+    {"MÁU THẤP NHẤT", "LOWEST HEALTH"},
+    {"TP thất bại: ", "TP failed: "},
+    {"TP THẤT BẠI: ", "TP FAILED: "},
+    {"Đã lưu điểm: ", "Point saved: "},
+    {"ĐÃ LƯU ĐIỂM: ", "POINT SAVED: "},
+    {"Đã sao chép: ", "Copied: "},
+    {"ĐÃ SAO CHÉP: ", "COPIED: "},
+    {"Đã xóa điểm: ", "Point deleted: "},
+    {"ĐÃ XÓA ĐIỂM: ", "POINT DELETED: "},
+    {"LƯU CẤU HÌNH", "SAVE CONFIG"},
+    {"không rõ lỗi", "unknown error"},
+    {"KHÔNG RÕ LỖI", "UNKNOWN ERROR"},
+    {" người chơi.", " players."},
+    {" NGƯỜI CHƠI.", " PLAYERS."},
+    {"Đang quét...", "Scanning..."},
+    {"ĐANG QUÉT...", "SCANNING..."},
+    {"Đã gán phím ", "Bound key "},
+    {"ĐÃ GÁN PHÍM ", "BOUND KEY "},
+    {"Đã sẵn sàng!", "Ready!"},
+    {"ĐÃ SẴN SÀNG!", "READY!"},
+    {"KHOẢNG CÁCH", "DISTANCE"},
+    {"KÍCH HOẠT: ", "ACTIVATE: "},
+    {"ĐIỂM NGẮM: ", "AIM POINT: "},
+    {"Đang ngắm: ", "Aiming: "},
+    {"ĐANG NGẮM: ", "AIMING: "},
+    {"Điểm ngắm: ", "Aim point: "},
+    {"Đặt một lần", "Set once"},
+    {"ĐẶT MỘT LẦN", "SET ONCE"},
+    {"ĐỐI TƯỢNG: ", "TARGET: "},
+    {"ĐỔI THEME: ", "CHANGE THEME: "},
+    {"CHỈ PLAYER", "PLAYERS ONLY"},
+    {"Chưa spawn", "Not spawned"},
+    {"CHƯA SPAWN", "NOT SPAWNED"},
+    {"LƯU VỊ TRÍ", "SAVE POSITION"},
+    {"Mốc (1-30)", "Level (1-30)"},
+    {"MỐC (1-30)", "LEVEL (1-30)"},
+    {"Người chơi", "Players"},
+    {"NGƯỜI CHƠI", "PLAYERS"},
+    {"VÒNG FOV: ", "FOV CIRCLE: "},
+    {"Vòng FOV: ", "FOV circle: "},
+    {": ẩn/hiện", ": hide/show"},
+    {": ẨN/HIỆN", ": HIDE/SHOW"},
+    {"Cấu hình ", "Config "},
+    {"CẤU HÌNH ", "CONFIG "},
+    {"Hiển thị ", "Showing "},
+    {"HIỂN THỊ ", "SHOWING "},
+    {"Xanh biển", "Ocean Blue"},
+    {"XANH BIỂN", "OCEAN BLUE"},
+    {"ĐANG QUÉT", "SCANNING"},
+    {"Đang ngắm", "Aiming"},
+    {"ĐANG NGẮM", "AIMING"},
+    {" server (", " servers ("},
+    {" SERVER (", " SERVERS ("},
+    {"ƯU TIÊN: ", "PRIORITY: "},
+    {"Chưa tải", "Not loaded"},
+    {"CHƯA TẢI", "NOT LOADED"},
+    {"CẤU HÌNH", "CONFIG"},
+    {"GẦN NHẤT", "NEAREST"},
+    {"HIỆN TẠI", "CURRENT"},
+    {"HÌNH ẢNH", "IMAGE"},
+    {"LUÔN BẬT", "ALWAYS ON"},
+    {"Mặc định", "Default"},
+    {"MẶC ĐỊNH", "DEFAULT"},
+    {"ít người", "few players"},
+    {"ÍT NGƯỜI", "FEW PLAYERS"},
+    {"Đã spawn", "Spawned"},
+    {"ĐÃ SPAWN", "SPAWNED"},
+    {"CHỈ NPC", "NPCS ONLY"},
+    {"GẦN TÂM", "NEAR CENTER"},
+    {"LÀM MỚI", "REFRESH"},
+    {"Tím đêm", "Purple Night"},
+    {"TÍM ĐÊM", "PURPLE NIGHT"},
+    {"TỰ ĐỘNG", "AUTO"},
+    {"gần đầy", "nearly full"},
+    {"GẦN ĐẦY", "NEARLY FULL"},
+    {"ÁP DỤNG", "APPLY"},
+    {"Đã lưu ", "Saved "},
+    {"ĐÃ LƯU ", "SAVED "},
+    {"Đỏ rượu", "Wine Red"},
+    {"ĐỎ RƯỢU", "WINE RED"},
+    {"(bạn)", "(you)"},
+    {"(BẠN)", "(YOU)"},
+    {"Lỗi: ", "Error: "},
+    {"LỖI: ", "ERROR: "},
+    {"XƯƠNG", "SKELETON"},
+    {"Điểm ", "Point "},
+    {"ĐIỂM ", "POINT "},
+    {"Mốc ", "Level "},
+    {"MỐC ", "LEVEL "},
+    {"Sáng", "Light"},
+    {"SÁNG", "LIGHT"},
+    {"THÂN", "TORSO"},
+    {" lần", " times"},
+    {" LẦN", " TIMES"},
+    {"còn ", ""},
+    {"CÒN ", ""},
+    {" chỗ", " slots left"},
+    {" CHỖ", " SLOTS LEFT"},
+    {"MÁU", "HEALTH"},
+    {"TÊN", "NAME"},
+    {"TẢI", "LOAD"},
+    {"XÓA", "DELETE"},
+    {"ĐẦU", "HEAD"},
+    {"ĐẾN", "TO"},
+}
+
+local currentLanguage = "vi"
+local i18nBusy = false
+
+local function plainReplace(s, from, to)
+    local parts, start = {}, 1
+    while true do
+        local i, j = string.find(s, from, start, true)
+        if not i then
+            break
+        end
+        table.insert(parts, string.sub(s, start, i - 1))
+        table.insert(parts, to)
+        start = j + 1
+    end
+    table.insert(parts, string.sub(s, start))
+    return table.concat(parts)
+end
+
+local function translateToEnglish(s)
+    local out = s
+    for _, pair in ipairs(VI_EN_PAIRS) do
+        out = plainReplace(out, pair[1], pair[2])
+    end
+    return out
+end
+
+local function localizedProps(inst)
+    if inst:IsA("TextBox") then
+        return { "Text", "PlaceholderText" }
+    end
+    if inst:IsA("TextLabel") or inst:IsA("TextButton") then
+        return { "Text" }
+    end
+    return nil
+end
+
+local function i18nOnChange(inst, prop)
+    if i18nBusy or inst:GetAttribute("NoTranslate") then
+        return
+    end
+    if prop == "Text" and inst:IsA("TextBox") and inst:IsFocused() then
+        return
+    end
+    local value = inst[prop]
+    if type(value) ~= "string" or value == "" then
+        return
+    end
+    inst:SetAttribute("VI_" .. prop, value)
+    if currentLanguage == "en" then
+        local translated = translateToEnglish(value)
+        if translated ~= value then
+            i18nBusy = true
+            inst[prop] = translated
+            i18nBusy = false
+        end
+    end
+end
+
+local function i18nAttach(inst)
+    local props = localizedProps(inst)
+    if not props then
+        return
+    end
+    for _, prop in ipairs(props) do
+        inst:GetPropertyChangedSignal(prop):Connect(function()
+            i18nOnChange(inst, prop)
+        end)
+        i18nOnChange(inst, prop)
+    end
+end
+
+function setLanguage(lang)
+    local target = lang == "en" and "en" or "vi"
+    if target == currentLanguage then
+        return
+    end
+    currentLanguage = target
+
+    for _, inst in ipairs(gui:GetDescendants()) do
+        local props = localizedProps(inst)
+        if props and not inst:GetAttribute("NoTranslate") then
+            for _, prop in ipairs(props) do
+                if target == "en" then
+                    i18nOnChange(inst, prop)
+                else
+                    local viValue = inst:GetAttribute("VI_" .. prop)
+                    if viValue then
+                        i18nBusy = true
+                        inst[prop] = viValue
+                        i18nBusy = false
+                    end
+                end
+            end
+        end
+    end
+
+    SET.langBtn.Text = currentLanguage == "en" and "LANGUAGE: ENGLISH" or "NGÔN NGỮ: TIẾNG VIỆT"
+end
+
+SET.langBtn = makeButton(SET.configPage, "LangButton", "NGÔN NGỮ: TIẾNG VIỆT",
+    UDim2.fromOffset(264, 298), UDim2.fromOffset(244, 30), COLOR_NOCLIP_OFF, 12)
+SET.langBtn:SetAttribute("NoTranslate", true)
+
+SET.langBtn.Activated:Connect(function()
+    setLanguage(currentLanguage == "vi" and "en" or "vi")
+    SET.setStatus(currentLanguage == "en" and "Đã chuyển sang tiếng Anh." or "Đã chuyển sang tiếng Việt.")
+end)
+
+trackConnection(gui.DescendantAdded:Connect(i18nAttach))
+for _, inst in ipairs(gui:GetDescendants()) do
+    i18nAttach(inst)
+end
+
 function SET.build()
     return {
         esp = ESP.Enabled,
+        espBoxes = ESP.Boxes,
         espSkeleton = ESP.Skeleton,
+        espNames = ESP.Names,
+        espDistance = ESP.Distance,
+        espHealth = ESP.Health,
+        espTracers = ESP.Tracers,
+        espTeamCheck = ESP.TeamCheck,
         espOcclusion = ESP.OcclusionCheck,
+        espMaxDistance = ESP.MaxDistance,
         fullbright = VIS.Fullbright,
         noFog = VIS.NoFog,
         noclip = noclip,
@@ -4805,6 +6194,17 @@ function SET.build()
         aimShowCircle = Aim.ShowCircle,
         aimActivateMode = Aim.ActivateMode,
         aimToggleKey = Aim.ToggleKey.Name,
+        flySpeedLevel = speedLevel,
+        theme = THEMES[currentThemeIndex].name,
+        language = currentLanguage,
+        combatHitbox = COMBAT.hitbox,
+        combatHitboxSize = COMBAT.hitboxSize,
+        combatAntiVoid = COMBAT.antiVoid,
+        combatGodMode = COMBAT.godMode,
+        fpsUnlock = FPSM.unlocked,
+        fpsDisplay = FPSM.display,
+        serverMaxDisplay = maxDisplay,
+        serverSortAscending = sortAscending,
     }
 end
 
@@ -4853,13 +6253,73 @@ function SET.applyConfig(data)
     if type(data.esp) == "boolean" then
         ESP.setEnabled(data.esp)
     end
+    if type(data.espBoxes) == "boolean" then
+        ESP.Boxes = data.espBoxes
+    end
     if type(data.espSkeleton) == "boolean" then
         ESP.Skeleton = data.espSkeleton
+    end
+    if type(data.espNames) == "boolean" then
+        ESP.Names = data.espNames
+    end
+    if type(data.espDistance) == "boolean" then
+        ESP.Distance = data.espDistance
+    end
+    if type(data.espHealth) == "boolean" then
+        ESP.Health = data.espHealth
+    end
+    if type(data.espTracers) == "boolean" then
+        ESP.Tracers = data.espTracers
+    end
+    if type(data.espTeamCheck) == "boolean" then
+        ESP.TeamCheck = data.espTeamCheck
     end
     if type(data.espOcclusion) == "boolean" then
         ESP.OcclusionCheck = data.espOcclusion
     end
+    if type(data.espMaxDistance) == "number" then
+        ESP.MaxDistance = math.clamp(data.espMaxDistance, 50, 5000)
+    end
     ESP.refreshButtons()
+    if type(data.language) == "string" then
+        setLanguage(data.language)
+    end
+    if type(data.theme) == "string" then
+        for index, theme in ipairs(THEMES) do
+            if theme.name == data.theme then
+                setTheme(index)
+                break
+            end
+        end
+    end
+    if type(data.flySpeedLevel) == "number" then
+        setSpeed(data.flySpeedLevel)
+    end
+    if type(data.combatHitboxSize) == "number" then
+        COMBAT.setHitboxSize(data.combatHitboxSize)
+    end
+    if type(data.combatHitbox) == "boolean" then
+        COMBAT.setHitbox(data.combatHitbox)
+    end
+    if type(data.combatAntiVoid) == "boolean" then
+        COMBAT.setAntiVoid(data.combatAntiVoid)
+    end
+    if type(data.combatGodMode) == "boolean" then
+        COMBAT.setGodMode(data.combatGodMode)
+    end
+    if type(data.fpsDisplay) == "boolean" then
+        FPSM.setDisplay(data.fpsDisplay)
+    end
+    if type(data.fpsUnlock) == "boolean" then
+        FPSM.setUnlocked(data.fpsUnlock)
+    end
+    if type(data.serverMaxDisplay) == "number" then
+        setMaxDisplay(data.serverMaxDisplay)
+    end
+    if type(data.serverSortAscending) == "boolean" then
+        sortAscending = data.serverSortAscending
+        updateSortButton()
+    end
     Aim.applyConfig(data)
     VIS.applyConfig(data)
 
@@ -4915,9 +6375,6 @@ SET.windowKeyBtn.Activated:Connect(function()
     SET.setStatus("Nhấn phím mới để mở/đóng popup (ESC để hủy).")
 end)
 
-SET.themeBtn.Activated:Connect(function()
-    SET.setStatus("Chưa có theme nào. Theme sẽ được thêm sau.")
-end)
 
 SET.saveBtn.Activated:Connect(SET.saveProfile)
 
