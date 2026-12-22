@@ -11,6 +11,22 @@ local VirtualUser = game:GetService("VirtualUser")
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
+-- Lớp phủ luôn nằm trên cùng: ưu tiên gethui() (không bị game/GUI khác đè),
+-- nếu executor không hỗ trợ thì dùng PlayerGui và DisplayOrder lớn nhất.
+local OVERLAY_DISPLAY_ORDER = 2147483647
+
+local function getOverlayContainer()
+    local ok, hui = pcall(function()
+        return gethui and gethui()
+    end)
+    if ok and typeof(hui) == "Instance" then
+        return hui
+    end
+    return playerGui
+end
+
+local overlayParent = getOverlayContainer()
+
 local requestFunc = (syn and syn.request)
     or (http and http.request)
     or http_request
@@ -121,10 +137,12 @@ local function rejoinServer(statusCallback)
     end
 end
 
-for _, name in ipairs({ "FlyV4_HTZ", "LowServerFinder", "HTZ_Hub", "VietHentaiTools" }) do
-    local old = playerGui:FindFirstChild(name)
-    if old then
-        old:Destroy()
+for _, container in ipairs({ playerGui, overlayParent }) do
+    for _, name in ipairs({ "FlyV4_HTZ", "LowServerFinder", "HTZ_Hub", "VietHentaiTools" }) do
+        local old = container:FindFirstChild(name)
+        if old then
+            old:Destroy()
+        end
     end
 end
 
@@ -247,7 +265,8 @@ local gui = Instance.new("ScreenGui")
 gui.Name = "VietHentaiTools"
 gui.ResetOnSpawn = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-gui.Parent = playerGui
+gui.DisplayOrder = OVERLAY_DISPLAY_ORDER
+gui.Parent = overlayParent
 
 local main = Instance.new("Frame")
 main.Name = "Main"
