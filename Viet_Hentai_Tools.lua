@@ -269,6 +269,29 @@ gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.DisplayOrder = OVERLAY_DISPLAY_ORDER
 gui.Parent = overlayParent
 
+-- Giữ lớp phủ luôn ở trên cùng: nếu game thêm ScreenGui mới vào cùng container,
+-- đưa lớp phủ về cuối danh sách con (thứ tự vẽ khi DisplayOrder bằng nhau).
+local function raiseOverlay()
+    if gui.DisplayOrder ~= OVERLAY_DISPLAY_ORDER then
+        gui.DisplayOrder = OVERLAY_DISPLAY_ORDER
+    end
+    local children = overlayParent:GetChildren()
+    if children[#children] ~= gui then
+        gui.Parent = nil
+        gui.Parent = overlayParent
+    end
+end
+
+trackConnection(overlayParent.ChildAdded:Connect(function(child)
+    if child ~= gui and child:IsA("ScreenGui") and not isDestroyed then
+        task.defer(function()
+            if gui.Parent and not isDestroyed then
+                raiseOverlay()
+            end
+        end)
+    end
+end))
+
 local main = Instance.new("Frame")
 main.Name = "Main"
 main.Size = WINDOW_SIZE
