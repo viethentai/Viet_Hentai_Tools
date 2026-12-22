@@ -90,6 +90,14 @@ local noclip = false
 local flyKey = Enum.KeyCode.F
 local flyCapturing = false
 
+-- Enum.KeyCode.Unknown nghĩa là chưa gán phím (bấm DELETE khi gán).
+local function keyLabel(keyCode)
+    if keyCode == nil or keyCode == Enum.KeyCode.Unknown then
+        return "CHƯA GÁN"
+    end
+    return keyCode.Name
+end
+
 local character, humanoid, root
 local attachment, velocity, orientation
 local oldAutoRotate
@@ -404,7 +412,7 @@ makeCorner(countBox, UDim.new(0, 7))
 local plus = makeButton(flyPage, "Plus", "+",
     UDim2.fromOffset(464, 86), UDim2.fromOffset(44, 38), COLOR_PLUS, 18)
 
-local hint = makeLabel(flyPage, "Hint", "E: lên   Q: xuống   E gần vật: tương tác   " .. flyKey.Name .. ": bay   RightShift: ẩn/hiện",
+local hint = makeLabel(flyPage, "Hint", "E: lên   Q: xuống   E gần vật: tương tác   " .. keyLabel(flyKey) .. ": bay   RightShift: ẩn/hiện",
     UDim2.fromOffset(12, 140), UDim2.fromOffset(496, 22), 11)
 hint.Font = Enum.Font.Gotham
 hint.TextColor3 = COLOR_HINT
@@ -415,7 +423,7 @@ local flyKeyBtn = makeButton(flyPage, "FlyKeybind", "",
     UDim2.fromOffset(12, 170), UDim2.fromOffset(496, 34), COLOR_TAB_OFF, 12)
 
 local function refreshFlyKeyButton()
-    flyKeyBtn.Text = "PHÍM BAY: " .. flyKey.Name .. (flyCapturing and "  (nhấn phím mới...)" or "")
+    flyKeyBtn.Text = "PHÍM BAY: " .. keyLabel(flyKey) .. (flyCapturing and "  (nhấn phím mới...)" or "")
     flyKeyBtn.BackgroundColor3 = flyCapturing and COLOR_CLOSE or COLOR_TAB_OFF
 end
 refreshFlyKeyButton()
@@ -1602,7 +1610,7 @@ local Aim
 
         aimModeBtn.Text = "ĐỐI TƯỢNG: " .. AIM_MODE_TEXT[Aim.Mode]
         aimActivationBtn.Text = "KÍCH HOẠT: " .. AIM_ACTIVATION_TEXT[Aim.ActivateMode]
-        aimKeyBtn.Text = "PHÍM BẬT/TẮT: " .. Aim.ToggleKey.Name
+        aimKeyBtn.Text = "PHÍM BẬT/TẮT: " .. keyLabel(Aim.ToggleKey)
             .. (Aim.Capturing and " (nhấn phím...)" or "")
         aimKeyBtn.BackgroundColor3 = Aim.Capturing and COLOR_CLOSE or COLOR_TAB_OFF
         aimPartBtn.Text = "ĐIỂM NGẮM: " .. AIM_PART_TEXT[Aim.TargetPart]
@@ -3622,7 +3630,7 @@ FC.key = Enum.KeyCode.R
 FC.capturing = false
 
 function FC.refreshKeybind()
-    FC.keybindBtn.Text = "PHÍM FREE CAM: " .. FC.key.Name
+    FC.keybindBtn.Text = "PHÍM FREE CAM: " .. keyLabel(FC.key)
 end
 
 FC.lock = { root = nil, anchored = false, controls = nil }
@@ -3758,7 +3766,7 @@ local function startFreecam()
     UserInputService.MouseIconEnabled = false
     FC.toggleBtn.Text = "FREE CAM: ON"
     FC.toggleBtn.BackgroundColor3 = COLOR_FLY_ON
-    setTeleportStatus("Free Cam ON | WASD di chuyển, chuột xoay. ESC thoát không tele. Nhấn " .. FC.key.Name .. " để tắt và dịch chuyển.")
+    setTeleportStatus("Free Cam ON | WASD di chuyển, chuột xoay. ESC thoát không tele. Nhấn " .. keyLabel(FC.key) .. " để tắt và dịch chuyển.")
 
     FC.connection = RunService.RenderStepped:Connect(function(dt)
         if not FC.enabled then return end
@@ -5032,10 +5040,10 @@ function SET.setStatus(message)
 end
 
 function SET.refresh()
-    SET.windowKeyBtn.Text = "PHÍM MỞ/ĐÓNG POPUP: " .. SET.windowKey.Name
+    SET.windowKeyBtn.Text = "PHÍM MỞ/ĐÓNG POPUP: " .. keyLabel(SET.windowKey)
         .. (SET.capturing and "  (nhấn phím mới...)" or "")
     SET.windowKeyBtn.BackgroundColor3 = SET.capturing and COLOR_CLOSE or COLOR_MINUS
-    hint.Text = "E: lên   Q: xuống   E gần vật: tương tác   " .. flyKey.Name .. ": bay   " .. SET.windowKey.Name .. ": ẩn/hiện"
+    hint.Text = "E: lên   Q: xuống   E gần vật: tương tác   " .. keyLabel(flyKey) .. ": bay   " .. keyLabel(SET.windowKey) .. ": ẩn/hiện"
 end
 
 ;(function()
@@ -5312,13 +5320,16 @@ trackConnection(UserInputService.InputBegan:Connect(function(input, processed)
         SET.capturing = false
         if input.KeyCode == Enum.KeyCode.Escape then
             SET.setStatus("Đã hủy gán phím popup.")
+        elseif input.KeyCode == Enum.KeyCode.Delete then
+            SET.windowKey = Enum.KeyCode.Unknown
+            SET.setStatus("Đã bỏ gán phím popup.")
         elseif input.KeyCode ~= Enum.KeyCode.Unknown
             and not SET.reserved[input.KeyCode]
             and input.KeyCode ~= FC.key
             and input.KeyCode ~= Aim.ToggleKey
             and input.KeyCode ~= flyKey then
             SET.windowKey = input.KeyCode
-            SET.setStatus("Đã gán phím popup: " .. SET.windowKey.Name)
+            SET.setStatus("Đã gán phím popup: " .. keyLabel(SET.windowKey))
         else
             SET.setStatus("Phím này đang dùng cho chức năng khác. Hãy chọn phím khác.")
         end
@@ -5330,13 +5341,16 @@ trackConnection(UserInputService.InputBegan:Connect(function(input, processed)
         Aim.Capturing = false
         if input.KeyCode == Enum.KeyCode.Escape then
             Aim.setStatus("Đã hủy gán phím Aim Assist.")
+        elseif input.KeyCode == Enum.KeyCode.Delete then
+            Aim.ToggleKey = Enum.KeyCode.Unknown
+            Aim.setStatus("Đã bỏ gán phím Aim Assist.")
         elseif input.KeyCode ~= Enum.KeyCode.Unknown
             and not SET.reserved[input.KeyCode]
             and input.KeyCode ~= FC.key
             and input.KeyCode ~= SET.windowKey
             and input.KeyCode ~= flyKey then
             Aim.ToggleKey = input.KeyCode
-            Aim.setStatus("Đã gán phím " .. Aim.ToggleKey.Name .. " để bật/tắt Aim Assist.")
+            Aim.setStatus("Đã gán phím " .. keyLabel(Aim.ToggleKey) .. " để bật/tắt Aim Assist.")
         else
             Aim.setStatus("Phím này đang dùng cho chức năng khác. Hãy chọn phím khác.")
         end
@@ -5349,6 +5363,14 @@ trackConnection(UserInputService.InputBegan:Connect(function(input, processed)
             FC.capturing = false
             FC.refreshKeybind()
             setTeleportStatus("Đã hủy gán phím Free Cam.")
+            return
+        end
+
+        if input.KeyCode == Enum.KeyCode.Delete then
+            FC.key = Enum.KeyCode.Unknown
+            FC.capturing = false
+            FC.refreshKeybind()
+            setTeleportStatus("Đã bỏ gán phím Free Cam.")
             return
         end
 
@@ -5371,7 +5393,7 @@ trackConnection(UserInputService.InputBegan:Connect(function(input, processed)
             FC.key = input.KeyCode
             FC.capturing = false
             FC.refreshKeybind()
-            setTeleportStatus("Đã gán phím " .. FC.key.Name .. " để bật/tắt Free Cam.")
+            setTeleportStatus("Đã gán phím " .. keyLabel(FC.key) .. " để bật/tắt Free Cam.")
         else
             setTeleportStatus("Phím này đang được dùng cho chức năng khác. Hãy chọn phím khác.")
         end
@@ -5382,13 +5404,16 @@ trackConnection(UserInputService.InputBegan:Connect(function(input, processed)
         flyCapturing = false
         if input.KeyCode == Enum.KeyCode.Escape then
             hint.Text = "Đã hủy gán phím bay."
+        elseif input.KeyCode == Enum.KeyCode.Delete then
+            flyKey = Enum.KeyCode.Unknown
+            hint.Text = "Đã bỏ gán phím bay."
         elseif input.KeyCode ~= Enum.KeyCode.Unknown
             and not SET.reserved[input.KeyCode]
             and input.KeyCode ~= FC.key
             and input.KeyCode ~= Aim.ToggleKey
             and input.KeyCode ~= SET.windowKey then
             flyKey = input.KeyCode
-            hint.Text = "Đã gán phím bay: " .. flyKey.Name
+            hint.Text = "Đã gán phím bay: " .. keyLabel(flyKey)
         else
             hint.Text = "Phím này đang dùng cho chức năng khác. Hãy chọn phím khác."
         end
@@ -5402,6 +5427,10 @@ trackConnection(UserInputService.InputBegan:Connect(function(input, processed)
     end
 
     if processed or UserInputService:GetFocusedTextBox() then
+        return
+    end
+
+    if input.KeyCode == Enum.KeyCode.Unknown then
         return
     end
 
